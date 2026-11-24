@@ -1,7 +1,7 @@
 import { workerUrl } from '../../../lib/workerClient';
 import { CosmeticsError } from '../archetype/hooks/cosmeticsApi';
 
-export type CosmeticSlot = 'banner' | 'avatar_decoration';
+export type CosmeticSlot = 'banner' | 'banner_decoration' | 'avatar_decoration';
 
 // Local duplicate of the worker's CosmeticCatalogItem/ResolvedCosmeticItem
 // shape (same cross-repo convention as ArchetypeBadgeOption in
@@ -19,6 +19,8 @@ export interface CosmeticItem {
 export interface LoadoutResponse {
   badge: CosmeticItem | null;
   banner: CosmeticItem | null;
+  // Optional: absent from the response of a Worker that predates banner decorations — treated as "none".
+  banner_decoration?: CosmeticItem | null;
   avatar_decoration: CosmeticItem | null;
   default_banner_url: string;
 }

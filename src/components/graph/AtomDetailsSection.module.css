@@ -236,6 +236,16 @@
   background-color: #000;
 }
 
+/* Banner decoration: same box and object-fit as the banner image (cover), never intercepts clicks. */
+.bannerDecoration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
 .profileBannCustomizeBtn {
   position: absolute;
   bottom: 8px;

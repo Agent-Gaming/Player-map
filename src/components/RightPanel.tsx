@@ -218,10 +218,12 @@ const ProfileContent: React.FC<{
   const [activeChoice, setActiveChoice] = useState<"ecosystem" | "player" | "activity">("ecosystem");
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [draftBanner, setDraftBanner] = useState<CosmeticItem | null>(null);
+  const [draftBannerDecoration, setDraftBannerDecoration] = useState<CosmeticItem | null>(null);
   const [draftDecoration, setDraftDecoration] = useState<CosmeticItem | null>(null);
 
   const openLibrary = () => {
     setDraftBanner(loadout?.banner ?? null);
+    setDraftBannerDecoration(loadout?.banner_decoration ?? null);
     setDraftDecoration(loadout?.avatar_decoration ?? null);
     setLibraryOpen(true);
   };
@@ -230,6 +232,7 @@ const ProfileContent: React.FC<{
   // in-progress draft selection; cancel/close just stops overriding and the
   // real (unchanged) loadout shows again.
   const displayedBanner = libraryOpen ? draftBanner : loadout?.banner ?? null;
+  const displayedBannerDecoration = libraryOpen ? draftBannerDecoration : loadout?.banner_decoration ?? null;
   const displayedDecoration = libraryOpen ? draftDecoration : loadout?.avatar_decoration ?? null;
   if (loading) return <p className={styles.stateMessage}>Loading…</p>;
   if (error) return <p className={styles.stateMessageError}>{error}</p>;
@@ -291,6 +294,7 @@ const ProfileContent: React.FC<{
             : null
         }
         banner={displayedBanner}
+        bannerDecoration={displayedBannerDecoration}
         decoration={displayedDecoration}
         defaultBannerUrl={loadout?.default_banner_url}
         reducedMotion={reducedMotion}
@@ -301,10 +305,13 @@ const ProfileContent: React.FC<{
         address={walletAddress}
         getAccessToken={getAccessToken}
         draftBanner={draftBanner}
+        draftBannerDecoration={draftBannerDecoration}
         draftDecoration={draftDecoration}
         onSelectBanner={setDraftBanner}
+        onSelectBannerDecoration={setDraftBannerDecoration}
         onSelectDecoration={setDraftDecoration}
         currentBannerId={loadout?.banner?.id ?? null}
+        currentBannerDecorationId={loadout?.banner_decoration?.id ?? null}
         currentDecorationId={loadout?.avatar_decoration?.id ?? null}
         reducedMotion={reducedMotion}
         onClose={() => setLibraryOpen(false)}
@@ -462,6 +469,7 @@ const OtherPlayerProfileContent: React.FC<{
       : null
   }
   banner={loadout?.banner}
+  bannerDecoration={loadout?.banner_decoration}
   decoration={loadout?.avatar_decoration}
   defaultBannerUrl={loadout?.default_banner_url}
   reducedMotion={reducedMotion}

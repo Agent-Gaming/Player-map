@@ -115,6 +115,12 @@
   object-fit: contain;
 }
 
+.imageWide {
+  width: 140px;
+  aspect-ratio: 779 / 339;
+  object-fit: contain;
+}
+
 .name {
   color: #ddd;
   font-size: 0.75em;

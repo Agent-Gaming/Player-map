@@ -12,9 +12,11 @@ interface SectionProps {
   onSelect: (item: CosmeticItem | null) => void;
   reducedMotion: boolean;
   noneLabel: string;
+  // Wide previews for assets that share the banner's ratio.
+  wide?: boolean;
 }
 
-const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, reducedMotion, noneLabel }) => (
+const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, reducedMotion, noneLabel, wide }) => (
   <div className={styles.section}>
     {items.length === 0 ? (
       <p className={styles.emptyState}>You don't own any {title.toLowerCase()} yet.</p>
@@ -31,7 +33,7 @@ const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, r
             <SafeImage
               src={reducedMotion ? item.src_static : item.src}
               alt={item.name}
-              className={styles.image}
+              className={wide ? styles.imageWide : styles.image}
             />
             <span className={styles.name}>{item.name}</span>
           </button>
@@ -49,10 +51,13 @@ interface CosmeticsLibraryModalProps {
   address?: string;
   getAccessToken?: () => Promise<string | null>;
   draftBanner: CosmeticItem | null;
+  draftBannerDecoration: CosmeticItem | null;
   draftDecoration: CosmeticItem | null;
   onSelectBanner: (item: CosmeticItem | null) => void;
+  onSelectBannerDecoration: (item: CosmeticItem | null) => void;
   onSelectDecoration: (item: CosmeticItem | null) => void;
   currentBannerId: string | null;
+  currentBannerDecorationId: string | null;
   currentDecorationId: string | null;
   reducedMotion: boolean;
   onClose: () => void;
@@ -69,10 +74,13 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   address,
   getAccessToken,
   draftBanner,
+  draftBannerDecoration,
   draftDecoration,
   onSelectBanner,
+  onSelectBannerDecoration,
   onSelectDecoration,
   currentBannerId,
+  currentBannerDecorationId,
   currentDecorationId,
   reducedMotion,
   onClose,
@@ -80,11 +88,12 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   const { items, isLoading } = useLibrary({ address, getAccessToken });
   const { updateLoadout, isUpdating, reset } = useUpdateLoadout({ address, getAccessToken });
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'banner' | 'avatar_decoration'>('banner');
+  const [activeTab, setActiveTab] = useState<'banner' | 'banner_decoration' | 'avatar_decoration'>('banner');
 
   if (!isOpen) return null;
 
   const banners = items.filter((i) => i.slot === 'banner');
+  const bannerDecorations = items.filter((i) => i.slot === 'banner_decoration');
   const decorations = items.filter((i) => i.slot === 'avatar_decoration');
 
   const handleCancel = () => {
@@ -99,6 +108,9 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
       const updates: Promise<unknown>[] = [];
       if ((draftBanner?.id ?? null) !== currentBannerId) {
         updates.push(updateLoadout({ slot: 'banner', itemId: draftBanner?.id ?? null }));
+      }
+      if ((draftBannerDecoration?.id ?? null) !== currentBannerDecorationId) {
+        updates.push(updateLoadout({ slot: 'banner_decoration', itemId: draftBannerDecoration?.id ?? null }));
       }
       if ((draftDecoration?.id ?? null) !== currentDecorationId) {
         updates.push(updateLoadout({ slot: 'avatar_decoration', itemId: draftDecoration?.id ?? null }));
@@ -130,6 +142,13 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           </button>
           <button
             type="button"
+            className={activeTab === 'banner_decoration' ? styles.tabActive : styles.tab}
+            onClick={() => setActiveTab('banner_decoration')}
+          >
+            Banner decorations
+          </button>
+          <button
+            type="button"
             className={activeTab === 'avatar_decoration' ? styles.tabActive : styles.tab}
             onClick={() => setActiveTab('avatar_decoration')}
           >
@@ -146,6 +165,16 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
             onSelect={onSelectBanner}
             reducedMotion={reducedMotion}
             noneLabel="None (default banner)"
+          />
+        ) : activeTab === 'banner_decoration' ? (
+          <Section
+            title="Banner decorations"
+            items={bannerDecorations}
+            selectedId={draftBannerDecoration?.id ?? null}
+            onSelect={onSelectBannerDecoration}
+            reducedMotion={reducedMotion}
+            noneLabel="None"
+            wide
           />
         ) : (
           <Section

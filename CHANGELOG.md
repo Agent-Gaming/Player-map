@@ -14,6 +14,16 @@
 - Backward compatible with a Worker that does not return `banner_decoration` yet: the field is optional and the layer
   is simply not rendered.
 
+### Changed
+- **`X-Player-Address` on the cosmetics calls.** `fetchLibrary`, `putLoadout` and, for the connected player's own
+  profile, `fetchLoadout` now send `X-Player-Address: <address displayed in the lib>` when an authenticated session
+  exists, so the shop, the library and the loadout always resolve the same address (the Worker only honours it if
+  Privy lists that address for the session). Public reads (viewing another player, or logged out) are unchanged.
+  **Requires a Worker that allows this header in CORS** (the shop release of the dashboard Worker): deploy it before
+  publishing consumers of this version, otherwise the browser's preflight rejects the cosmetics calls.
+- The Customize profile modal shows a clear message when the Worker answers `400 ADDRESS_NOT_LINKED` (and a generic
+  one for any other loading failure) instead of an empty list; `CosmeticsError` gained an optional `code`.
+
 ### Fixed
 - Activity history and windowed positions (campaign votes) are now read by `receiver_id` instead of `sender_id`. With
   smart-account (one-click) transactions the sender is the smart account, so the player's own activity and votes were

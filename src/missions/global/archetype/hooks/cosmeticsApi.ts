@@ -28,10 +28,13 @@ export interface EquipArchetypeBadgeResponse {
 
 export class CosmeticsError extends Error {
   status: number;
+  // Machine-readable code of the Worker's {success:false, error:"CODE"} format, when there is one.
+  code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 

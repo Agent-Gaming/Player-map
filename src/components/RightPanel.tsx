@@ -213,7 +213,8 @@ const ProfileContent: React.FC<{
   error,
 }) => {
   const { archetype } = usePlayerArchetype(walletAddress);
-  const { loadout } = useLoadout(walletAddress);
+  // Own profile: the read carries X-Player-Address (same address as the shop, library and loadout writes).
+  const { loadout } = useLoadout(walletAddress, getAccessToken);
   const reducedMotion = useReducedMotion();
   const [activeChoice, setActiveChoice] = useState<"ecosystem" | "player" | "activity">("ecosystem");
   const [libraryOpen, setLibraryOpen] = useState(false);

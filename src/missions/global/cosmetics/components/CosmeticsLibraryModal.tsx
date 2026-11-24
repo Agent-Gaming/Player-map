@@ -3,7 +3,17 @@ import SafeImage from '../../../../components/SafeImage';
 import { useLibrary } from '../useLibrary';
 import { useUpdateLoadout } from '../useUpdateLoadout';
 import type { CosmeticItem } from '../cosmeticsLoadoutApi';
+import { CosmeticsError } from '../../archetype/hooks/cosmeticsApi';
 import styles from './CosmeticsLibraryModal.module.css';
+
+// The Worker refuses an address that Privy does not list for the session (400 ADDRESS_NOT_LINKED): say so, instead of
+// showing an empty library that looks like "you own nothing".
+export const describeCosmeticsError = (err: unknown, fallback: string): string =>
+  err instanceof CosmeticsError && err.code === 'ADDRESS_NOT_LINKED'
+    ? "This wallet isn't linked to your account. Please disconnect and log in again."
+    : err instanceof Error && err.message
+      ? err.message
+      : fallback;
 
 interface SectionProps {
   title: string;
@@ -85,7 +95,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   reducedMotion,
   onClose,
 }) => {
-  const { items, isLoading } = useLibrary({ address, getAccessToken });
+  const { items, isLoading, error: libraryError } = useLibrary({ address, getAccessToken });
   const { updateLoadout, isUpdating, reset } = useUpdateLoadout({ address, getAccessToken });
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'banner' | 'banner_decoration' | 'avatar_decoration'>('banner');
@@ -124,7 +134,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
     } catch (err) {
       // Previous (real, server-side) selection is untouched — nothing
       // partially committed, draft stays as-is so the user can just retry.
-      setSaveError(err instanceof Error ? err.message : 'Failed to save. Please try again.');
+      setSaveError(describeCosmeticsError(err, 'Failed to save. Please try again.'));
     }
   };
 
@@ -157,6 +167,10 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
         </div>
         {isLoading ? (
           <p className={styles.loading}>Loading your items…</p>
+        ) : libraryError ? (
+          <p className={styles.error} role="alert">
+            {describeCosmeticsError(libraryError, "We couldn't load your items. Please try again.")}
+          </p>
         ) : activeTab === 'banner' ? (
           <Section
             title="Banners"

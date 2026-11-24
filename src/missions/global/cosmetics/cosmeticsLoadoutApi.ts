@@ -29,11 +29,38 @@ export interface LibraryItem extends CosmeticItem {
   equipped: boolean;
 }
 
+export const PLAYER_ADDRESS_HEADER = 'X-Player-Address';
+
+// With an authenticated session, tell the Worker WHICH of the user's wallets is displayed / selected in the lib.
+// The Worker only honours it if Privy vouches for that address (else 400 ADDRESS_NOT_LINKED); it keeps the shop, the
+// library and the loadout resolving to the same address. No session -> no header (public reads stay as they were).
+async function playerAddressHeader(
+  address: string,
+  getAccessToken?: () => Promise<string | null>
+): Promise<Record<string, string>> {
+  if (!getAccessToken) return {};
+  const token = await getAccessToken();
+  return token ? { [PLAYER_ADDRESS_HEADER]: address } : {};
+}
+
+async function toCosmeticsError(response: Response, fallback: string): Promise<CosmeticsError> {
+  const body = await response.json().catch(() => ({}));
+  // Worker error format: {success:false, error:"CODE", message?}; older Workers sent {error:"free text"}.
+  return new CosmeticsError(response.status, body.message ?? body.error ?? fallback, body.error);
+}
+
 // :address is URL symmetry only — the worker trusts the Privy-resolved
 // identity for authenticated routes, never this path segment (same
 // convention as putArchetypeBadge in cosmeticsApi.ts).
-export async function fetchLoadout(address: string): Promise<LoadoutResponse> {
-  const response = await fetch(workerUrl(`/api/player/${address}/cosmetics/loadout`));
+//
+// Public read. `getAccessToken` is passed ONLY for the connected player's own profile: it makes the call carry
+// X-Player-Address (when a session exists). Reads of another player's profile pass nothing and are unchanged.
+export async function fetchLoadout(
+  address: string,
+  getAccessToken?: () => Promise<string | null>
+): Promise<LoadoutResponse> {
+  const headers = await playerAddressHeader(address, getAccessToken);
+  const response = await fetch(workerUrl(`/api/player/${address}/cosmetics/loadout`), { headers });
   if (!response.ok) {
     throw new Error(`Failed to fetch cosmetics loadout: ${response.status}`);
   }
@@ -50,12 +77,11 @@ export async function fetchLibrary(
   }
 
   const response = await fetch(workerUrl(`/api/player/${address}/cosmetics/library`), {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, [PLAYER_ADDRESS_HEADER]: address },
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new CosmeticsError(response.status, body.error ?? `Failed to fetch library (${response.status})`);
+    throw await toCosmeticsError(response, `Failed to fetch library (${response.status})`);
   }
 
   const data: { items: LibraryItem[] } = await response.json();
@@ -77,14 +103,14 @@ export async function putLoadout(
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${token}`,
+      [PLAYER_ADDRESS_HEADER]: address,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ slot, item_id: itemId }),
   });
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new CosmeticsError(response.status, body.error ?? `Update failed (${response.status})`);
+    throw await toCosmeticsError(response, `Update failed (${response.status})`);
   }
 
   return response.json();

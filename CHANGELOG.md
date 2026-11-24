@@ -14,6 +14,10 @@
 - Backward compatible with a Worker that does not return `banner_decoration` yet: the field is optional and the layer
   is simply not rendered.
 
+- **Shop link in Customize profile.** The modal header shows a "Shop" link (top right, next to the title) pointing to
+  the host app's `/shop`. Hidden in a Discord Activity (Stripe Checkout cannot open inside its iframe); the modal takes
+  an optional `shopUrl` prop for other hosts.
+
 ### Changed
 - **`X-Player-Address` on the cosmetics calls.** `fetchLibrary`, `putLoadout` and, for the connected player's own
   profile, `fetchLoadout` now send `X-Player-Address: <address displayed in the lib>` when an authenticated session

@@ -71,6 +71,9 @@ interface CosmeticsLibraryModalProps {
   currentDecorationId: string | null;
   reducedMotion: boolean;
   onClose: () => void;
+  // Where the host app sells cosmetics (e.g. "/shop"). When set, a "Shop" link is shown in the header, next to the
+  // title; when undefined (hosts without a shop, e.g. a Discord Activity) nothing is rendered.
+  shopUrl?: string;
 }
 
 // Own-profile-only (see RightPanel.tsx — never rendered from
@@ -94,6 +97,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   currentDecorationId,
   reducedMotion,
   onClose,
+  shopUrl,
 }) => {
   const { items, isLoading, error: libraryError } = useLibrary({ address, getAccessToken });
   const { updateLoadout, isUpdating, reset } = useUpdateLoadout({ address, getAccessToken });
@@ -141,7 +145,14 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   return (
     <div className={styles.overlay} onClick={handleCancel}>
       <div className={styles.content} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Customize profile</h2>
+        <div className={styles.header}>
+          <h2 className={styles.title}>Customize profile</h2>
+          {shopUrl && (
+            <a className={styles.shopLink} href={shopUrl}>
+              Shop
+            </a>
+          )}
+        </div>
         <div className={styles.tabs}>
           <button
             type="button"

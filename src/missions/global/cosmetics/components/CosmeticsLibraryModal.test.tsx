@@ -10,7 +10,7 @@ import { CosmeticsLibraryModal } from './CosmeticsLibraryModal';
 let container: HTMLDivElement;
 let root: Root;
 
-const mount = async () => {
+const mount = async (shopUrl?: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retryDelay: 1 } } });
   await act(async () => {
     root.render(
@@ -30,6 +30,7 @@ const mount = async () => {
           currentDecorationId={null}
           reducedMotion={false}
           onClose={() => {}}
+          shopUrl={shopUrl}
         />
       </QueryClientProvider>
     );
@@ -72,5 +73,20 @@ describe('CosmeticsLibraryModal', () => {
     await mount();
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).toContain('Banner decorations');
+  });
+
+  it('shows a Shop link in the header when the host provides a shop URL, and none otherwise', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ items: [] }), { status: 200 }));
+    await mount('/shop');
+    const link = container.querySelector('a');
+    expect(link?.textContent).toBe('Shop');
+    expect(link?.getAttribute('href')).toBe('/shop');
+    // same header row as the title, on its right
+    expect(link?.parentElement?.querySelector('h2')?.textContent).toBe('Customize profile');
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await mount();
+    expect(container.querySelector('a')).toBeNull();
   });
 });

@@ -25,6 +25,11 @@ import styles from "./RightPanel.module.css";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
+// The host app (apps/app) serves the shop at /shop on the same origin. A Discord Activity has no shop (Stripe Checkout
+// cannot be opened inside its iframe), so the link is hidden there.
+const SHOP_URL =
+  typeof window !== 'undefined' && window.location.hostname.includes('discordsays.com') ? undefined : '/shop';
+
 interface RightPanelProps {
   mode: RightPanelMode;
 
@@ -315,6 +320,7 @@ const ProfileContent: React.FC<{
         currentBannerDecorationId={loadout?.banner_decoration?.id ?? null}
         currentDecorationId={loadout?.avatar_decoration?.id ?? null}
         reducedMotion={reducedMotion}
+        shopUrl={SHOP_URL}
         onClose={() => setLibraryOpen(false)}
       />
       </div>

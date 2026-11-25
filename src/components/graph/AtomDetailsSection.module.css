@@ -236,13 +236,14 @@
   background-color: #000;
 }
 
-/* Banner decoration: same box and object-fit as the banner image (cover), never intercepts clicks. */
+/* Banner decoration: stretched to the banner box (fill) so frame-style decorations keep their edges whatever their
+   ratio; never intercepts clicks. */
 .bannerDecoration {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: fill;
   pointer-events: none;
 }
 

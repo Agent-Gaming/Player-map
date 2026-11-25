@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- **Banner decoration rendering.** The decoration is now stretched to the banner box (`object-fit: fill`, was
+  `cover`) so frame-style decorations keep their edges when their ratio differs from the banner. Avatar decorations
+  are unchanged.
+
 ### Added
 - **Banner decorations.** The profile now renders the player's equipped `banner_decoration`: a transparent (usually
   animated) layer drawn over the banner image, in the same box with the same `object-fit` as the banner, under the

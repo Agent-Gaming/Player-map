@@ -89,4 +89,31 @@ describe('CosmeticsLibraryModal', () => {
     await mount();
     expect(container.querySelector('a')).toBeNull();
   });
+
+  it('labels rewards and gifts, and marks items unlocked since the last visit as New', async () => {
+    window.localStorage.setItem('playermap:cosmetics:lastSeen:0xada2c11d2871ecc2c0e8ac3edbd8919fcd133a5c', '2026-11-10T00:00:00.000Z');
+    const item = (id: string, name: string, source: string, unlocked_at?: string) => ({
+      id, name, slot: 'avatar_decoration', src: `http://a/${id}.gif`, src_static: `http://a/${id}.png`, equipped: false, source, unlocked_at,
+    });
+    vi.stubGlobal('fetch', async () =>
+      new Response(JSON.stringify({ items: [
+        item('won', 'Won Frame', 'reward', '2026-11-20T00:00:00.000Z'),
+        item('gift', 'Gift Frame', 'grant', '2026-11-01T00:00:00.000Z'),
+        item('free', 'Free Frame', 'default'),
+        item('bought', 'Bought Frame', 'purchase', '2026-11-22T00:00:00.000Z'),
+      ] }), { status: 200 })
+    );
+    await mount();
+    await act(async () => {
+      [...container.querySelectorAll('button')].find((b) => b.textContent === 'Decorations')?.click();
+    });
+    const text = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(name))?.textContent ?? '';
+    expect(text('Won Frame')).toContain('Mission reward');
+    expect(text('Won Frame')).toContain('New');
+    expect(text('Gift Frame')).toContain('Gift');
+    expect(text('Gift Frame')).not.toContain('New'); // unlocked before the last visit
+    expect(text('Free Frame')).not.toMatch(/New|reward|Gift/);
+    expect(text('Bought Frame')).toContain('New');
+    expect(text('Bought Frame')).not.toMatch(/reward|Gift/);
+  });
 });

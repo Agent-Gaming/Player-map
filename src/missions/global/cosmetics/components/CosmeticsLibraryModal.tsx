@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import SafeImage from '../../../../components/SafeImage';
 import { useLibrary } from '../useLibrary';
 import { useUpdateLoadout } from '../useUpdateLoadout';
-import type { CosmeticItem } from '../cosmeticsLoadoutApi';
+import type { CosmeticItem, LibraryItem } from '../cosmeticsLoadoutApi';
+import { markSeen, newItemIds, readLastSeen, sourceLabel } from '../cosmeticsNew';
 import { CosmeticsError } from '../../archetype/hooks/cosmeticsApi';
 import styles from './CosmeticsLibraryModal.module.css';
 
@@ -17,7 +18,9 @@ export const describeCosmeticsError = (err: unknown, fallback: string): string =
 
 interface SectionProps {
   title: string;
-  items: CosmeticItem[];
+  items: LibraryItem[];
+  // Ids unlocked since the last visit (see cosmeticsNew.ts): get a small "New" marker.
+  newIds: Set<string>;
   selectedId: string | null;
   onSelect: (item: CosmeticItem | null) => void;
   reducedMotion: boolean;
@@ -26,7 +29,7 @@ interface SectionProps {
   wide?: boolean;
 }
 
-const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, reducedMotion, noneLabel, wide }) => (
+const Section: React.FC<SectionProps> = ({ title, items, newIds, selectedId, onSelect, reducedMotion, noneLabel, wide }) => (
   <div className={styles.section}>
     {items.length === 0 ? (
       <p className={styles.emptyState}>You don't own any {title.toLowerCase()} yet.</p>
@@ -46,6 +49,8 @@ const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, r
               className={wide ? styles.imageWide : styles.image}
             />
             <span className={styles.name}>{item.name}</span>
+            {sourceLabel(item) && <span className={styles.origin}>{sourceLabel(item)}</span>}
+            {newIds.has(item.id) && <span className={styles.newBadge}>New</span>}
           </button>
         ))}
       </div>
@@ -104,7 +109,15 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'banner' | 'banner_decoration' | 'avatar_decoration'>('banner');
 
+  // Computed once per opening: closing the modal stores "now" as the last visit, so the markers clear next time.
+  const newIds = useMemo(() => newItemIds(items, readLastSeen(address)), [items, address, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!isOpen) return null;
+
+  const closeAndMarkSeen = () => {
+    markSeen(address);
+    onClose();
+  };
 
   const banners = items.filter((i) => i.slot === 'banner');
   const bannerDecorations = items.filter((i) => i.slot === 'banner_decoration');
@@ -113,7 +126,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   const handleCancel = () => {
     reset();
     setSaveError(null);
-    onClose();
+    closeAndMarkSeen();
   };
 
   const handleConfirm = async () => {
@@ -130,11 +143,11 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
         updates.push(updateLoadout({ slot: 'avatar_decoration', itemId: draftDecoration?.id ?? null }));
       }
       if (updates.length === 0) {
-        onClose();
+        closeAndMarkSeen();
         return;
       }
       await Promise.all(updates);
-      onClose();
+      closeAndMarkSeen();
     } catch (err) {
       // Previous (real, server-side) selection is untouched — nothing
       // partially committed, draft stays as-is so the user can just retry.
@@ -186,6 +199,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <Section
             title="Banners"
             items={banners}
+            newIds={newIds}
             selectedId={draftBanner?.id ?? null}
             onSelect={onSelectBanner}
             reducedMotion={reducedMotion}
@@ -195,6 +209,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <Section
             title="Banner decorations"
             items={bannerDecorations}
+            newIds={newIds}
             selectedId={draftBannerDecoration?.id ?? null}
             onSelect={onSelectBannerDecoration}
             reducedMotion={reducedMotion}
@@ -205,6 +220,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <Section
             title="Decorations"
             items={decorations}
+            newIds={newIds}
             selectedId={draftDecoration?.id ?? null}
             onSelect={onSelectDecoration}
             reducedMotion={reducedMotion}

@@ -25,8 +25,15 @@ export interface LoadoutResponse {
   default_banner_url: string;
 }
 
+// How the player has the item: free for everyone, a mission / XP reward, a shop purchase, or given by an admin.
+export type LibraryOrigin = 'default' | 'reward' | 'purchase' | 'grant';
+
 export interface LibraryItem extends CosmeticItem {
   equipped: boolean;
+  // Optional: absent from the response of a Worker that predates rewards — no label, never "new".
+  source?: LibraryOrigin;
+  // ISO time the player unlocked it.
+  unlocked_at?: string;
 }
 
 export const PLAYER_ADDRESS_HEADER = 'X-Player-Address';

@@ -201,3 +201,19 @@
   opacity: 0.6;
   cursor: default;
 }
+
+.origin {
+  color: #9aa;
+  font-size: 0.65em;
+  text-align: center;
+}
+
+.newBadge {
+  align-self: center;
+  background: var(--color-secondary);
+  color: #000;
+  font-size: 0.6em;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}

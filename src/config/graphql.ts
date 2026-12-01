@@ -1,6 +1,6 @@
 import { configureClient } from "@0xintuition/graphql";
 
-const getApiUrl = (): string => {
+export const getApiUrl = (): string => {
   if (import.meta.env.DEV) return '/graphql';
   // Discord Activity: route via CDN proxy to avoid CSP restrictions
   if (typeof window !== 'undefined' && window.location.hostname.includes('discordsays.com')) {

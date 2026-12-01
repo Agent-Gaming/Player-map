@@ -1,4 +1,5 @@
 import { createServerClient, configureClient } from '@0xintuition/graphql';
+import { getApiUrl } from '../config/graphql';
 
 // Enum pour les différents réseaux disponibles
 export enum Network {
@@ -7,10 +8,10 @@ export enum Network {
 }
 
 // URLs des API GraphQL
-// Discord intercepte cette URL et la redirige vers /.proxy/graphql (CSP oblige)
-// En dev standalone: proxy.agent-bossfighters.com accepte CORS depuis toutes origines
+// Même résolution que config/graphql.ts (dev proxy, Discord /.proxy, VITE_INTUITION_GRAPHQL_URL,
+// sinon mainnet.intuition.sh) : plus d'ancien proxy.agent-bossfighters.com.
 export const API_URLS = {
-  [Network.MAINNET]: import.meta.env.VITE_INTUITION_GRAPHQL_URL ?? 'https://proxy.agent-bossfighters.com/graphql',
+  [Network.MAINNET]: getApiUrl(),
   [Network.TESTNET]: '/graphql'
 };
 

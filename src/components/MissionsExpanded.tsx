@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { FaClock, FaGlobe, FaUsers, FaTimes, FaFire } from 'react-icons/fa';
 import { useMissions } from '../missions/shared/useMissions';
 import { useClaimMission } from '../missions/shared/useClaimMission';
-import { ClaimError } from '../missions/shared/claimApi';
 import MissionRow from '../missions/shared/MissionRow';
 import ProgressBar from '../missions/shared/ProgressBar';
 import type { Mission } from '../types/Missions';
@@ -53,11 +52,8 @@ const MissionsExpanded: React.FC<MissionsExpandedProps> = ({
 
   const pendingMissionId = claimMutation.isPending ? claimMutation.variables : undefined;
 
-  const claimErrorStatus =
-    claimMutation.isError && claimMutation.error instanceof ClaimError ? claimMutation.error.status : undefined;
-  const isStaleClaim = claimErrorStatus === 409;
 
-  const errorMissionId = claimMutation.isError && !isStaleClaim ? claimMutation.variables : undefined;
+  const errorMissionId = claimMutation.isError ? claimMutation.variables : undefined;
   const errorMessage = claimMutation.isError ? claimMutation.error.message : undefined;
 
   const dailyLoginStreak = grouped.daily.find((m) => m.id === 'daily-login' && m.type === 'daily')?.streak;

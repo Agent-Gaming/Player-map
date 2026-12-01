@@ -176,14 +176,11 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
 
   const pendingMissionId = claimMutation.isPending ? claimMutation.variables : undefined;
 
-  // 409 (stale claimed state) is self-healing: onError already refetches, and
-  // once that lands the mission's real status flips to 'claimed' and the
-  // button re-renders as CLAIMED on its own — no error text needed for it.
+  // A duplicate claim (409) never reaches here: useClaimMission resolves it and refetches the missions.
   const claimErrorStatus =
     claimMutation.isError && claimMutation.error instanceof ClaimError ? claimMutation.error.status : undefined;
-  const isStaleClaim = claimErrorStatus === 409;
 
-  const errorMissionId = claimMutation.isError && !isStaleClaim ? claimMutation.variables : undefined;
+  const errorMissionId = claimMutation.isError ? claimMutation.variables : undefined;
   const errorMessage = claimMutation.isError ? claimMutation.error.message : undefined;
   const errorIsRateLimit = claimErrorStatus === 429;
 

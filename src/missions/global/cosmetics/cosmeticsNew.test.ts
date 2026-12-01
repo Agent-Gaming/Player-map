@@ -17,8 +17,26 @@ describe('newItemIds', () => {
   it('flags items unlocked after the last visit only', () => {
     expect([...newItemIds(items, '2026-11-10T00:00:00.000Z')]).toEqual(['fresh']);
   });
-  it('with nothing stored, every unlocked item is new once; defaults and unknowns never', () => {
-    expect([...newItemIds(items, null)].sort()).toEqual(['fresh', 'old']);
+  it('first visit (nothing stored): only items unlocked in the last 7 days are new, older ones count as seen', () => {
+    const now = new Date('2026-11-25T12:00:00.000Z');
+    const first = [
+      item({ id: 'today', source: 'reward', unlocked_at: '2026-11-25T08:00:00.000Z' }),
+      item({ id: 'sixDays', source: 'grant', unlocked_at: '2026-11-19T13:00:00.000Z' }),
+      item({ id: 'eightDays', source: 'reward', unlocked_at: '2026-11-17T11:00:00.000Z' }),
+      item({ id: 'ancient', source: 'purchase', unlocked_at: '2026-01-01T00:00:00.000Z' }),
+      item({ id: 'free', source: 'default' }),
+      item({ id: 'legacy' }),
+    ];
+    expect([...newItemIds(first, null, now)].sort()).toEqual(['sixDays', 'today']);
+  });
+  it('existing store: the stored time wins, whatever the 7-day window', () => {
+    const now = new Date('2026-11-25T12:00:00.000Z');
+    const stored = '2026-11-01T00:00:00.000Z'; // a month ago: items from 3 weeks ago are still new
+    const list = [
+      item({ id: 'threeWeeks', source: 'reward', unlocked_at: '2026-11-04T00:00:00.000Z' }),
+      item({ id: 'beforeVisit', source: 'reward', unlocked_at: '2026-10-20T00:00:00.000Z' }),
+    ];
+    expect([...newItemIds(list, stored, now)]).toEqual(['threeWeeks']);
   });
 });
 

@@ -10,7 +10,8 @@
 ### Added
 - **Customize profile: item origin and "New" marker.** Items now show a small "Mission reward" or "Gift" label when they
   came from a mission / XP reward or from an admin, and a "New" badge for items unlocked since the player last closed the
-  modal (stored in `localStorage`, per wallet, no server state). Both rely on optional `source` / `unlocked_at` fields of
+  modal (stored in `localStorage`, per wallet, no server state; on a first visit only items unlocked in the last 7 days
+  are new). Both rely on optional `source` / `unlocked_at` fields of
   the library response: a Worker that does not send them shows no label and no badge.
 - **Banner decorations.** The profile now renders the player's equipped `banner_decoration`: a transparent (usually
   animated) layer drawn over the banner image, in the same box with the same `object-fit` as the banner, under the

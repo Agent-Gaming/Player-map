@@ -64,7 +64,6 @@ const MissionBlock: React.FC<MissionBlockProps> = ({
   onSeeMore,
   streak,
   walletAddress,
-  myAtomDetails,
 }) => {
   const [expanded, setExpanded] = useState(true);
 

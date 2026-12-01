@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Target version: 2.1.0 (no bump yet).
+
+### Breaking-ish
+- **Worker URL is now configured at runtime** via `<PlayerMapProvider config={{ workerUrl }}>` or
+  `configure({ workerUrl })`; the build-time `VITE_WORKER_URL` is no longer read. Consumers that relied on it must pass
+  `workerUrl`. When nothing is configured the library uses the production Worker (`https://api.playermap.box`) and
+  logs one dev-only warning. The deprecated `PlayerMapConfig.init({ apiUrl })` is kept as an alias for `workerUrl`.
+  Chain, contract, RPC and GraphQL configuration are unchanged (still build-time; planned for a later major).
+
 ### Changed
 - **Banner decoration rendering.** The decoration is now stretched to the banner box (`object-fit: fill`, was
   `cover`) so frame-style decorations keep their edges when their ratio differs from the banner. Avatar decorations

@@ -1,3 +1,4 @@
+import { setRuntimeConfig } from '../config/runtime';
 // Configuration globale de la bibliothèque
 export interface IPlayerMapConfig {
   apiUrl: string;
@@ -27,4 +28,6 @@ export const initConfig = (config: { apiUrl: string }): void => {
   currentConfig = {
     apiUrl: config.apiUrl
   };
+  // Deprecated alias: apiUrl is the Worker URL.
+  setRuntimeConfig({ workerUrl: config.apiUrl });
 }; 

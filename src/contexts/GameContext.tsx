@@ -55,6 +55,10 @@ export const GameContextProvider: React.FC<GameContextProviderProps> = ({
   )
   const [isLoading, setIsLoading] = useState(true)
 
+  // Depend on the CONTENT of `games`, not its identity: hosts often pass a fresh array on every render
+  // (e.g. Object.values(...)), which used to re-resolve every atom on each parent render.
+  const gamesKey = JSON.stringify(games)
+
   useEffect(() => {
     if (games.length === 0) {
       setIsLoading(false)
@@ -111,7 +115,8 @@ export const GameContextProvider: React.FC<GameContextProviderProps> = ({
     }
 
     resolveAll()
-  }, [games])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gamesKey])
 
   const setActiveGameId = (atomId: string) => {
     setActiveGameIdState(atomId)

@@ -1,20 +1,35 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import SafeImage from '../../../../components/SafeImage';
 import { useLibrary } from '../useLibrary';
 import { useUpdateLoadout } from '../useUpdateLoadout';
-import type { CosmeticItem } from '../cosmeticsLoadoutApi';
+import type { CosmeticItem, LibraryItem } from '../cosmeticsLoadoutApi';
+import { markSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from '../cosmeticsNew';
+import { CosmeticsError } from '../../archetype/hooks/cosmeticsApi';
 import styles from './CosmeticsLibraryModal.module.css';
+
+// The Worker refuses an address that Privy does not list for the session (400 ADDRESS_NOT_LINKED): say so, instead of
+// showing an empty library that looks like "you own nothing".
+export const describeCosmeticsError = (err: unknown, fallback: string): string =>
+  err instanceof CosmeticsError && err.code === 'ADDRESS_NOT_LINKED'
+    ? "This wallet isn't linked to your account. Please disconnect and log in again."
+    : err instanceof Error && err.message
+      ? err.message
+      : fallback;
 
 interface SectionProps {
   title: string;
-  items: CosmeticItem[];
+  items: LibraryItem[];
+  // Ids unlocked since the last visit (see cosmeticsNew.ts): get a small "New" marker.
+  newIds: Set<string>;
   selectedId: string | null;
   onSelect: (item: CosmeticItem | null) => void;
   reducedMotion: boolean;
   noneLabel: string;
+  // Wide previews for assets that share the banner's ratio.
+  wide?: boolean;
 }
 
-const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, reducedMotion, noneLabel }) => (
+const Section: React.FC<SectionProps> = ({ title, items, newIds, selectedId, onSelect, reducedMotion, noneLabel, wide }) => (
   <div className={styles.section}>
     {items.length === 0 ? (
       <p className={styles.emptyState}>You don't own any {title.toLowerCase()} yet.</p>
@@ -31,9 +46,11 @@ const Section: React.FC<SectionProps> = ({ title, items, selectedId, onSelect, r
             <SafeImage
               src={reducedMotion ? item.src_static : item.src}
               alt={item.name}
-              className={styles.image}
+              className={wide ? styles.imageWide : styles.image}
             />
             <span className={styles.name}>{item.name}</span>
+            {sourceLabel(item) && <span className={styles.origin}>{sourceLabel(item)}</span>}
+            {newIds.has(item.id) && <span className={styles.newBadge}>New</span>}
           </button>
         ))}
       </div>
@@ -49,13 +66,19 @@ interface CosmeticsLibraryModalProps {
   address?: string;
   getAccessToken?: () => Promise<string | null>;
   draftBanner: CosmeticItem | null;
+  draftBannerDecoration: CosmeticItem | null;
   draftDecoration: CosmeticItem | null;
   onSelectBanner: (item: CosmeticItem | null) => void;
+  onSelectBannerDecoration: (item: CosmeticItem | null) => void;
   onSelectDecoration: (item: CosmeticItem | null) => void;
   currentBannerId: string | null;
+  currentBannerDecorationId: string | null;
   currentDecorationId: string | null;
   reducedMotion: boolean;
   onClose: () => void;
+  // Where the host app sells cosmetics (e.g. "/shop"). When set, a "Shop" link is shown in the header, next to the
+  // title; when undefined (hosts without a shop, e.g. a Discord Activity) nothing is rendered.
+  shopUrl?: string;
 }
 
 // Own-profile-only (see RightPanel.tsx — never rendered from
@@ -69,28 +92,41 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   address,
   getAccessToken,
   draftBanner,
+  draftBannerDecoration,
   draftDecoration,
   onSelectBanner,
+  onSelectBannerDecoration,
   onSelectDecoration,
   currentBannerId,
+  currentBannerDecorationId,
   currentDecorationId,
   reducedMotion,
   onClose,
+  shopUrl,
 }) => {
-  const { items, isLoading } = useLibrary({ address, getAccessToken });
+  const { items, isLoading, error: libraryError } = useLibrary({ address, getAccessToken });
   const { updateLoadout, isUpdating, reset } = useUpdateLoadout({ address, getAccessToken });
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'banner' | 'avatar_decoration'>('banner');
+  const [activeTab, setActiveTab] = useState<'banner' | 'banner_decoration' | 'avatar_decoration'>('banner');
+
+  // Computed once per opening: closing the modal stores "now" as the last visit, so the markers clear next time.
+  const newIds = useMemo(() => newItemIds(items, readLastSeen(address), new Date(), readSeenIds(address)), [items, address, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 
+  const closeAndMarkSeen = () => {
+    markSeen(address);
+    onClose();
+  };
+
   const banners = items.filter((i) => i.slot === 'banner');
+  const bannerDecorations = items.filter((i) => i.slot === 'banner_decoration');
   const decorations = items.filter((i) => i.slot === 'avatar_decoration');
 
   const handleCancel = () => {
     reset();
     setSaveError(null);
-    onClose();
+    closeAndMarkSeen();
   };
 
   const handleConfirm = async () => {
@@ -100,26 +136,36 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
       if ((draftBanner?.id ?? null) !== currentBannerId) {
         updates.push(updateLoadout({ slot: 'banner', itemId: draftBanner?.id ?? null }));
       }
+      if ((draftBannerDecoration?.id ?? null) !== currentBannerDecorationId) {
+        updates.push(updateLoadout({ slot: 'banner_decoration', itemId: draftBannerDecoration?.id ?? null }));
+      }
       if ((draftDecoration?.id ?? null) !== currentDecorationId) {
         updates.push(updateLoadout({ slot: 'avatar_decoration', itemId: draftDecoration?.id ?? null }));
       }
       if (updates.length === 0) {
-        onClose();
+        closeAndMarkSeen();
         return;
       }
       await Promise.all(updates);
-      onClose();
+      closeAndMarkSeen();
     } catch (err) {
       // Previous (real, server-side) selection is untouched — nothing
       // partially committed, draft stays as-is so the user can just retry.
-      setSaveError(err instanceof Error ? err.message : 'Failed to save. Please try again.');
+      setSaveError(describeCosmeticsError(err, 'Failed to save. Please try again.'));
     }
   };
 
   return (
     <div className={styles.overlay} onClick={handleCancel}>
       <div className={styles.content} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Customize profile</h2>
+        <div className={styles.header}>
+          <h2 className={styles.title}>Customize profile</h2>
+          {shopUrl && (
+            <a className={styles.shopLink} href={shopUrl}>
+              Shop
+            </a>
+          )}
+        </div>
         <div className={styles.tabs}>
           <button
             type="button"
@@ -127,6 +173,13 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
             onClick={() => setActiveTab('banner')}
           >
             Banners
+          </button>
+          <button
+            type="button"
+            className={activeTab === 'banner_decoration' ? styles.tabActive : styles.tab}
+            onClick={() => setActiveTab('banner_decoration')}
+          >
+            Banner decorations
           </button>
           <button
             type="button"
@@ -138,19 +191,36 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
         </div>
         {isLoading ? (
           <p className={styles.loading}>Loading your items…</p>
+        ) : libraryError ? (
+          <p className={styles.error} role="alert">
+            {describeCosmeticsError(libraryError, "We couldn't load your items. Please try again.")}
+          </p>
         ) : activeTab === 'banner' ? (
           <Section
             title="Banners"
             items={banners}
+            newIds={newIds}
             selectedId={draftBanner?.id ?? null}
             onSelect={onSelectBanner}
             reducedMotion={reducedMotion}
             noneLabel="None (default banner)"
           />
+        ) : activeTab === 'banner_decoration' ? (
+          <Section
+            title="Banner decorations"
+            items={bannerDecorations}
+            newIds={newIds}
+            selectedId={draftBannerDecoration?.id ?? null}
+            onSelect={onSelectBannerDecoration}
+            reducedMotion={reducedMotion}
+            noneLabel="None"
+            wide
+          />
         ) : (
           <Section
             title="Decorations"
             items={decorations}
+            newIds={newIds}
             selectedId={draftDecoration?.id ?? null}
             onSelect={onSelectDecoration}
             reducedMotion={reducedMotion}

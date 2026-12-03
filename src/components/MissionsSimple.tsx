@@ -8,6 +8,8 @@ import type { Mission } from '../types/Missions';
 import MissionsExpanded from './MissionsExpanded';
 import SafeImage from './SafeImage';
 import { useLoadout } from '../missions/global/cosmetics/useLoadout';
+import { useRewardQueue } from '../missions/global/cosmetics/useRewardQueue';
+import { RewardReveal } from '../missions/global/cosmetics/components/RewardReveal';
 import { DecorationOverlay } from '../missions/global/cosmetics/components/DecorationOverlay';
 import styles from './MissionsSimple.module.css';
 import UserIcon from './img/user-icon.png';
@@ -64,7 +66,6 @@ const MissionBlock: React.FC<MissionBlockProps> = ({
   onSeeMore,
   streak,
   walletAddress,
-  myAtomDetails,
 }) => {
   const [expanded, setExpanded] = useState(true);
 
@@ -148,7 +149,8 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
   const { loadout } = useLoadout(walletAddress);
 
   const { grouped, totalXp, categoryXp, isLoading, error } = useMissions(walletAddress);
-  const claimMutation = useClaimMission({ address: walletAddress, getAccessToken });
+  const rewardQueue = useRewardQueue();
+  const claimMutation = useClaimMission({ address: walletAddress, getAccessToken, onRewards: rewardQueue.push });
 
   const [expandedOpen, setExpandedOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<MissionCategory>('daily');
@@ -177,14 +179,11 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
 
   const pendingMissionId = claimMutation.isPending ? claimMutation.variables : undefined;
 
-  // 409 (stale claimed state) is self-healing: onError already refetches, and
-  // once that lands the mission's real status flips to 'claimed' and the
-  // button re-renders as CLAIMED on its own — no error text needed for it.
+  // A duplicate claim (409) never reaches here: useClaimMission resolves it and refetches the missions.
   const claimErrorStatus =
     claimMutation.isError && claimMutation.error instanceof ClaimError ? claimMutation.error.status : undefined;
-  const isStaleClaim = claimErrorStatus === 409;
 
-  const errorMissionId = claimMutation.isError && !isStaleClaim ? claimMutation.variables : undefined;
+  const errorMissionId = claimMutation.isError ? claimMutation.variables : undefined;
   const errorMessage = claimMutation.isError ? claimMutation.error.message : undefined;
   const errorIsRateLimit = claimErrorStatus === 429;
 
@@ -192,6 +191,17 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
 
   return (
     <div className={styles.wrapper}>
+      {rewardQueue.current && (
+        <RewardReveal
+          key={rewardQueue.current.cosmetic_id}
+          reward={rewardQueue.current}
+          remaining={rewardQueue.remaining}
+          address={walletAddress}
+          getAccessToken={getAccessToken}
+          avatarUrl={myAtomDetails?.image}
+          onDone={rewardQueue.next}
+        />
+      )}
      
 
      <div className={`${styles.content} ${!open ? styles.contentClosed : ''}`}>
@@ -337,6 +347,7 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
         initialCategory={expandedCategory}
         walletAddress={walletAddress}
         getAccessToken={getAccessToken}
+        avatarUrl={myAtomDetails?.image}
         onOpenQuestModal={onOpenQuestModal}
         onClose={() => setExpandedOpen(false)}
       />

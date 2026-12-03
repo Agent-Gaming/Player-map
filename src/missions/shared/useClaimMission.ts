@@ -1,33 +1,42 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { postClaimMission, ClaimError } from './claimApi';
+import { postClaimMission, ClaimError, type ClaimMissionResponse, type ClaimReward } from './claimApi';
 
 interface UseClaimMissionProps {
   address?: string;
   getAccessToken?: () => Promise<string | null>;
+  /** Called with the rewards this claim just granted (never with an empty list, nor for a duplicate 409). */
+  onRewards?: (rewards: ClaimReward[]) => void;
 }
 
-export function useClaimMission({ address, getAccessToken }: UseClaimMissionProps) {
+// A 409 means the claim was already recorded: a double click, two tabs, or a stale cached status. That is not a failure
+// the player can act on, so it is NOT an error: the mutation resolves with `null` and the missions are refetched, which
+// shows the real, up-to-date state (claimed, or the next tier). Every other status stays an error.
+export const DUPLICATE_CLAIM_STATUS = 409;
+
+export function useClaimMission({ address, getAccessToken, onRewards }: UseClaimMissionProps) {
   const queryClient = useQueryClient();
 
-  const mutation = useMutation({
-    mutationFn: (missionId: string) => {
+  return useMutation<ClaimMissionResponse | null, Error, string>({
+    mutationFn: async (missionId: string) => {
       if (!getAccessToken) {
         throw new ClaimError(401, 'No auth available for this host');
       }
-      return postClaimMission(missionId, getAccessToken);
+      try {
+        return await postClaimMission(missionId, getAccessToken);
+      } catch (err) {
+        if (err instanceof ClaimError && err.status === DUPLICATE_CLAIM_STATUS) return null;
+        throw err;
+      }
     },
-    onSuccess: () => {
+    // Success or duplicate: the server state moved, replace the cached one.
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['missions', address] });
-    },
-    onError: (error) => {
-      // 409 means our cached status was stale (already claimed elsewhere/earlier) —
-      // refetch so the real server state (claimed) replaces it, instead of leaving
-      // the button on CLAIM with an error underneath.
-      if (error instanceof ClaimError && error.status === 409) {
-        queryClient.invalidateQueries({ queryKey: ['missions', address] });
+      // An old Worker sends no `rewards`: nothing to show, no error.
+      const rewards = Array.isArray(data?.rewards) ? data.rewards : [];
+      if (rewards.length > 0) {
+        queryClient.invalidateQueries({ queryKey: ['cosmeticsLibrary', address] });
+        onRewards?.(rewards);
       }
     },
   });
-
-  return mutation;
 }

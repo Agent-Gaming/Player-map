@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { FaClock, FaGlobe, FaUsers, FaTimes, FaFire } from 'react-icons/fa';
 import { useMissions } from '../missions/shared/useMissions';
 import { useClaimMission } from '../missions/shared/useClaimMission';
-import { ClaimError } from '../missions/shared/claimApi';
+import { useRewardQueue } from '../missions/global/cosmetics/useRewardQueue';
+import { RewardReveal } from '../missions/global/cosmetics/components/RewardReveal';
 import MissionRow from '../missions/shared/MissionRow';
 import ProgressBar from '../missions/shared/ProgressBar';
 import type { Mission } from '../types/Missions';
@@ -15,6 +16,8 @@ interface MissionsExpandedProps {
   initialCategory: MissionCategory;
   walletAddress?: string;
   getAccessToken?: () => Promise<string | null>;
+  /** The player's avatar (reward reveal preview). */
+  avatarUrl?: string;
   onOpenQuestModal?: (missionId: string) => void;
   onClose: () => void;
 }
@@ -30,11 +33,13 @@ const MissionsExpanded: React.FC<MissionsExpandedProps> = ({
   initialCategory,
   walletAddress,
   getAccessToken,
+  avatarUrl,
   onOpenQuestModal,
   onClose,
 }) => {
   const { grouped, totalXp, categoryXp, isLoading, error } = useMissions(walletAddress);
-  const claimMutation = useClaimMission({ address: walletAddress, getAccessToken });
+  const rewardQueue = useRewardQueue();
+  const claimMutation = useClaimMission({ address: walletAddress, getAccessToken, onRewards: rewardQueue.push });
 
   const [activeCategory, setActiveCategory] = useState<MissionCategory>(initialCategory);
 
@@ -53,11 +58,8 @@ const MissionsExpanded: React.FC<MissionsExpandedProps> = ({
 
   const pendingMissionId = claimMutation.isPending ? claimMutation.variables : undefined;
 
-  const claimErrorStatus =
-    claimMutation.isError && claimMutation.error instanceof ClaimError ? claimMutation.error.status : undefined;
-  const isStaleClaim = claimErrorStatus === 409;
 
-  const errorMissionId = claimMutation.isError && !isStaleClaim ? claimMutation.variables : undefined;
+  const errorMissionId = claimMutation.isError ? claimMutation.variables : undefined;
   const errorMessage = claimMutation.isError ? claimMutation.error.message : undefined;
 
   const dailyLoginStreak = grouped.daily.find((m) => m.id === 'daily-login' && m.type === 'daily')?.streak;
@@ -68,6 +70,18 @@ const MissionsExpanded: React.FC<MissionsExpandedProps> = ({
   const ActiveIcon = activeCategoryMeta.icon;
 
   return (
+    <>
+    {rewardQueue.current && (
+      <RewardReveal
+        key={rewardQueue.current.cosmetic_id}
+        reward={rewardQueue.current}
+        remaining={rewardQueue.remaining}
+        address={walletAddress}
+        getAccessToken={getAccessToken}
+        avatarUrl={avatarUrl}
+        onDone={rewardQueue.next}
+      />
+    )}
     <div className={styles.overlay} onClick={onClose}>
       <div className={styles.popup} onClick={(e) => e.stopPropagation()}>
         <div className={styles.corePopUp}>
@@ -158,6 +172,7 @@ const MissionsExpanded: React.FC<MissionsExpandedProps> = ({
       </div>
       </div>
     </div>
+    </>
   );
 };
 

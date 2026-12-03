@@ -9,6 +9,7 @@ import communityIcon from "../../assets/img/community.svg";
 import customProfilIcon from "../../assets/img/customProfil.svg";
 import styles from "./AtomDetailsSection.module.css";
 import { DecorationOverlay } from "../../missions/global/cosmetics/components/DecorationOverlay";
+import { BannerDecorationOverlay } from "../../missions/global/cosmetics/components/BannerDecorationOverlay";
 import type { CosmeticItem } from "../../missions/global/cosmetics/cosmeticsLoadoutApi";
 
 interface AtomDetailsSectionProps {
@@ -29,6 +30,8 @@ interface AtomDetailsSectionProps {
   // generic AtomContent, so a non-player atom renders none of this (same
   // presence-gates-visibility convention already used by cosmeticBadge).
   banner?: CosmeticItem | null;
+  // Transparent overlay drawn over the banner image (undefined/null = nothing is rendered).
+  bannerDecoration?: CosmeticItem | null;
   decoration?: CosmeticItem | null;
   defaultBannerUrl?: string;
   reducedMotion?: boolean;
@@ -86,6 +89,7 @@ const AtomDetailsSection: React.FC<AtomDetailsSectionProps> = ({
   actionElement,
   cosmeticBadge,
   banner,
+  bannerDecoration,
   decoration,
   defaultBannerUrl,
   reducedMotion,
@@ -239,6 +243,12 @@ const AtomDetailsSection: React.FC<AtomDetailsSectionProps> = ({
                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
                    />
                  )}
+                 {/* Same box and object-fit as the banner image, above it; before the customize button so that stays on top. */}
+                 <BannerDecorationOverlay
+                   decoration={bannerDecoration}
+                   reducedMotion={!!reducedMotion}
+                   className={styles.bannerDecoration}
+                 />
                  {onOpenLibrary && (
                    <button
                      type="button"

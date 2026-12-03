@@ -25,6 +25,11 @@ import styles from "./RightPanel.module.css";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
+// The host app (apps/app) serves the shop at /shop on the same origin. A Discord Activity has no shop (Stripe Checkout
+// cannot be opened inside its iframe), so the link is hidden there.
+const SHOP_URL =
+  typeof window !== 'undefined' && window.location.hostname.includes('discordsays.com') ? undefined : '/shop';
+
 interface RightPanelProps {
   mode: RightPanelMode;
 
@@ -213,15 +218,18 @@ const ProfileContent: React.FC<{
   error,
 }) => {
   const { archetype } = usePlayerArchetype(walletAddress);
-  const { loadout } = useLoadout(walletAddress);
+  // Own profile: the read carries X-Player-Address (same address as the shop, library and loadout writes).
+  const { loadout } = useLoadout(walletAddress, getAccessToken);
   const reducedMotion = useReducedMotion();
   const [activeChoice, setActiveChoice] = useState<"ecosystem" | "player" | "activity">("ecosystem");
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [draftBanner, setDraftBanner] = useState<CosmeticItem | null>(null);
+  const [draftBannerDecoration, setDraftBannerDecoration] = useState<CosmeticItem | null>(null);
   const [draftDecoration, setDraftDecoration] = useState<CosmeticItem | null>(null);
 
   const openLibrary = () => {
     setDraftBanner(loadout?.banner ?? null);
+    setDraftBannerDecoration(loadout?.banner_decoration ?? null);
     setDraftDecoration(loadout?.avatar_decoration ?? null);
     setLibraryOpen(true);
   };
@@ -230,6 +238,7 @@ const ProfileContent: React.FC<{
   // in-progress draft selection; cancel/close just stops overriding and the
   // real (unchanged) loadout shows again.
   const displayedBanner = libraryOpen ? draftBanner : loadout?.banner ?? null;
+  const displayedBannerDecoration = libraryOpen ? draftBannerDecoration : loadout?.banner_decoration ?? null;
   const displayedDecoration = libraryOpen ? draftDecoration : loadout?.avatar_decoration ?? null;
   if (loading) return <p className={styles.stateMessage}>Loading…</p>;
   if (error) return <p className={styles.stateMessageError}>{error}</p>;
@@ -291,6 +300,7 @@ const ProfileContent: React.FC<{
             : null
         }
         banner={displayedBanner}
+        bannerDecoration={displayedBannerDecoration}
         decoration={displayedDecoration}
         defaultBannerUrl={loadout?.default_banner_url}
         reducedMotion={reducedMotion}
@@ -301,12 +311,16 @@ const ProfileContent: React.FC<{
         address={walletAddress}
         getAccessToken={getAccessToken}
         draftBanner={draftBanner}
+        draftBannerDecoration={draftBannerDecoration}
         draftDecoration={draftDecoration}
         onSelectBanner={setDraftBanner}
+        onSelectBannerDecoration={setDraftBannerDecoration}
         onSelectDecoration={setDraftDecoration}
         currentBannerId={loadout?.banner?.id ?? null}
+        currentBannerDecorationId={loadout?.banner_decoration?.id ?? null}
         currentDecorationId={loadout?.avatar_decoration?.id ?? null}
         reducedMotion={reducedMotion}
+        shopUrl={SHOP_URL}
         onClose={() => setLibraryOpen(false)}
       />
       </div>
@@ -462,6 +476,7 @@ const OtherPlayerProfileContent: React.FC<{
       : null
   }
   banner={loadout?.banner}
+  bannerDecoration={loadout?.banner_decoration}
   decoration={loadout?.avatar_decoration}
   defaultBannerUrl={loadout?.default_banner_url}
   reducedMotion={reducedMotion}

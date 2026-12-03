@@ -37,11 +37,17 @@ export {
 export { VoteDirection, type Claim, type VoteItem, type DepositResponse } from './types/vote';
 export { UNIT_VALUE, PREDICATES } from './utils/constants';
 
+// Runtime configuration (Worker URL chosen by the host app)
+export { PlayerMapProvider, usePlayerMapConfig, type PlayerMapProviderProps } from './config/PlayerMapProvider';
+export { setRuntimeConfig as configure, DEFAULT_WORKER_URL, type PlayerMapRuntimeConfig } from './config/runtime';
+
 // Exporter la configuration avec types explicites
 export const PlayerMapConfig = {
   /**
    * Initialise la configuration de la bibliothèque Player-map
    * @param config Configuration contenant l'URL de l'API (obligatoire)
+   * @deprecated Use <PlayerMapProvider config={{ workerUrl }}> or configure({ workerUrl }).
+   * `apiUrl` is mapped to `workerUrl`.
    */
   init: (config: PlayerMapConfigType) => {
     if (!config.apiUrl) {

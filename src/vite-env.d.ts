@@ -17,7 +17,6 @@ interface ImportMetaEnv {
   readonly VITE_VALUE_PER_TRIPLE: string;
   readonly VITE_ATOM_CONTRACT_CHAIN_ID: string;
 
-  readonly VITE_WORKER_URL?: string;
 }
 
 interface ImportMeta {

@@ -8,6 +8,8 @@ import type { Mission } from '../types/Missions';
 import MissionsExpanded from './MissionsExpanded';
 import SafeImage from './SafeImage';
 import { useLoadout } from '../missions/global/cosmetics/useLoadout';
+import { useRewardQueue } from '../missions/global/cosmetics/useRewardQueue';
+import { RewardReveal } from '../missions/global/cosmetics/components/RewardReveal';
 import { DecorationOverlay } from '../missions/global/cosmetics/components/DecorationOverlay';
 import styles from './MissionsSimple.module.css';
 import UserIcon from './img/user-icon.png';
@@ -147,7 +149,8 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
   const { loadout } = useLoadout(walletAddress);
 
   const { grouped, totalXp, categoryXp, isLoading, error } = useMissions(walletAddress);
-  const claimMutation = useClaimMission({ address: walletAddress, getAccessToken });
+  const rewardQueue = useRewardQueue();
+  const claimMutation = useClaimMission({ address: walletAddress, getAccessToken, onRewards: rewardQueue.push });
 
   const [expandedOpen, setExpandedOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<MissionCategory>('daily');
@@ -188,6 +191,17 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
 
   return (
     <div className={styles.wrapper}>
+      {rewardQueue.current && (
+        <RewardReveal
+          key={rewardQueue.current.cosmetic_id}
+          reward={rewardQueue.current}
+          remaining={rewardQueue.remaining}
+          address={walletAddress}
+          getAccessToken={getAccessToken}
+          avatarUrl={myAtomDetails?.image}
+          onDone={rewardQueue.next}
+        />
+      )}
      
 
      <div className={`${styles.content} ${!open ? styles.contentClosed : ''}`}>
@@ -333,6 +347,7 @@ const MissionsSimple: React.FC<MissionsSimpleProps> = ({ walletAddress, getAcces
         initialCategory={expandedCategory}
         walletAddress={walletAddress}
         getAccessToken={getAccessToken}
+        avatarUrl={myAtomDetails?.image}
         onOpenQuestModal={onOpenQuestModal}
         onClose={() => setExpandedOpen(false)}
       />

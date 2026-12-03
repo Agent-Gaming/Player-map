@@ -17,6 +17,14 @@ Target version: 2.1.0 (no bump yet).
   are unchanged.
 
 ### Added
+- **Reward reveal on mission claim.** When a claim grants a cosmetic (mission, tier, streak or XP-threshold reward), a
+  dialog shows it right away: dimmed backdrop, a ~600 ms CSS entrance (scale, fade, glow), the item previewed over the
+  player's current banner (banner decorations, same fill rule as the profile) or avatar, its name and "Mission reward".
+  "Equip now" sets it in the matching slot (same auth and `X-Player-Address` as the customize modal) and shows an
+  inline error if that fails; "Later" or Escape closes. Several rewards are shown one after another. Under
+  `prefers-reduced-motion` there is no entrance animation and the static asset is used. The dialog is labelled and traps
+  focus. Items shown this way carry no "New" badge afterwards. Needs a Worker that returns `rewards` in the claim
+  response; with an older Worker nothing is shown and nothing breaks.
 - **Customize profile: item origin and "New" marker.** Items now show a small "Mission reward" or "Gift" label when they
   came from a mission / XP reward or from an admin, and a "New" badge for items unlocked since the player last closed the
   modal (stored in `localStorage`, per wallet, no server state; on a first visit only items unlocked in the last 7 days

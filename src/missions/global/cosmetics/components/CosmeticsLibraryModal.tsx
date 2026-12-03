@@ -3,7 +3,7 @@ import SafeImage from '../../../../components/SafeImage';
 import { useLibrary } from '../useLibrary';
 import { useUpdateLoadout } from '../useUpdateLoadout';
 import type { CosmeticItem, LibraryItem } from '../cosmeticsLoadoutApi';
-import { markSeen, newItemIds, readLastSeen, sourceLabel } from '../cosmeticsNew';
+import { markSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from '../cosmeticsNew';
 import { CosmeticsError } from '../../archetype/hooks/cosmeticsApi';
 import styles from './CosmeticsLibraryModal.module.css';
 
@@ -110,7 +110,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   const [activeTab, setActiveTab] = useState<'banner' | 'banner_decoration' | 'avatar_decoration'>('banner');
 
   // Computed once per opening: closing the modal stores "now" as the last visit, so the markers clear next time.
-  const newIds = useMemo(() => newItemIds(items, readLastSeen(address)), [items, address, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const newIds = useMemo(() => newItemIds(items, readLastSeen(address), new Date(), readSeenIds(address)), [items, address, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 

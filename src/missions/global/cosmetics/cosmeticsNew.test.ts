@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { markSeen, newItemIds, readLastSeen, sourceLabel } from './cosmeticsNew';
+import { markItemsSeen, markSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from './cosmeticsNew';
 import type { LibraryItem } from './cosmeticsLoadoutApi';
 
 const item = (o: Partial<LibraryItem>): LibraryItem => ({ id: 'a', slot: 'avatar_decoration', name: 'A', src: 's', src_static: 't', equipped: false, ...o });
@@ -60,5 +60,24 @@ describe('sourceLabel', () => {
     expect(sourceLabel({ source: 'purchase' })).toBeNull();
     expect(sourceLabel({ source: 'default' })).toBeNull();
     expect(sourceLabel({})).toBeNull();
+  });
+});
+
+describe('items already shown by the reward reveal', () => {
+  const NOW = new Date('2026-12-01T12:00:00.000Z');
+  const items = [
+    item({ id: 'shown', source: 'reward', unlocked_at: '2026-12-01T11:00:00.000Z' }),
+    item({ id: 'other', source: 'reward', unlocked_at: '2026-12-01T11:30:00.000Z' }),
+  ];
+  it('are not "New", the others still are', () => {
+    markItemsSeen('0xABC', ['shown']);
+    expect([...newItemIds(items, null, NOW, readSeenIds('0xabc'))]).toEqual(['other']);
+  });
+  it('accumulate per wallet and survive garbage in storage', () => {
+    markItemsSeen('0xabc', ['a']);
+    markItemsSeen('0xABC', ['b']);
+    expect([...readSeenIds('0xabc')].sort()).toEqual(['a', 'b']);
+    window.localStorage.setItem('playermap:cosmetics:seenIds:0xabc', 'not json');
+    expect(readSeenIds('0xabc').size).toBe(0);
   });
 });

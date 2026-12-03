@@ -1,9 +1,21 @@
 import { workerUrl } from '../../lib/workerClient';
 
+// A reward granted BY this claim (Worker field `rewards`, additive: absent from a Worker that predates it).
+export interface ClaimReward {
+  type: 'cosmetic';
+  rule_id: number;
+  cosmetic_id: string;
+  slot: 'banner' | 'banner_decoration' | 'avatar_decoration';
+  name: string;
+  asset_url: string;
+  asset_url_static: string;
+}
+
 export interface ClaimMissionResponse {
   claimed: true;
   xpAwarded: number;
   totalXp: number;
+  rewards?: ClaimReward[];
 }
 
 export class ClaimError extends Error {

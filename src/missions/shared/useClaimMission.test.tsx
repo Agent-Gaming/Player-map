@@ -12,12 +12,13 @@ let container: HTMLDivElement;
 let root: Root;
 let missionFetches = 0;
 let claim: (id: string) => void;
+let onRewards = vi.fn();
 let state: { isError: boolean; isPending: boolean; error: Error | null };
 
 // Harness: a missions query (counts its fetches) next to the claim mutation, like the Missions panels.
 const Harness: React.FC = () => {
   const { data } = useQuery({ queryKey: ['missions', ADDRESS], queryFn: async () => ++missionFetches, staleTime: 60_000 });
-  const m = useClaimMission({ address: ADDRESS, getAccessToken: async () => 'token' });
+  const m = useClaimMission({ address: ADDRESS, getAccessToken: async () => 'token', onRewards });
   claim = m.mutate;
   state = { isError: m.isError, isPending: m.isPending, error: m.error };
   return <span data-fetches={data} />;
@@ -39,6 +40,7 @@ const press = async (status: number, body: unknown = {}) => {
 
 beforeEach(() => {
   missionFetches = 0;
+  onRewards = vi.fn();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -74,5 +76,27 @@ describe('useClaimMission', () => {
     expect(missionFetches).toBe(1);
     await press(429, { error: 'Too many requests' });
     expect(state.error?.message).toBe('Too many requests');
+  });
+
+  const reward = { type: 'cosmetic', rule_id: 1, cosmetic_id: 'a', slot: 'banner_decoration', name: 'A', asset_url: 'u', asset_url_static: 's' };
+
+  it('rewards in the response: onRewards is called with them', async () => {
+    await mount();
+    await press(200, { claimed: true, xpAwarded: 10, totalXp: 10, rewards: [reward] });
+    expect(onRewards).toHaveBeenCalledWith([reward]);
+  });
+
+  it('empty rewards, or an old Worker without the field: no call, no error', async () => {
+    await mount();
+    await press(200, { claimed: true, xpAwarded: 10, totalXp: 10, rewards: [] });
+    await press(200, { claimed: true, xpAwarded: 10, totalXp: 20 });
+    expect(onRewards).not.toHaveBeenCalled();
+    expect(state.isError).toBe(false);
+  });
+
+  it('a duplicate claim (409) reveals nothing', async () => {
+    await mount();
+    await press(409, { error: 'already claimed' });
+    expect(onRewards).not.toHaveBeenCalled();
   });
 });

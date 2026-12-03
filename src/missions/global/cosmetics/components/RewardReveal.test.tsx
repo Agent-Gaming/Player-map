@@ -80,8 +80,8 @@ const mount = async (rewards: ClaimReward[]) => {
     await new Promise((r) => setTimeout(r, 50)); // let the loadout query settle
   });
 };
-const dialog = () => container.querySelector('[role="dialog"]') as HTMLElement | null;
-const button = (label: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
+const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement | null;
+const button = (label: string) => Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
 const click = async (label: string) => {
   await act(async () => {
     button(label).click();
@@ -95,7 +95,7 @@ describe('RewardReveal', () => {
     const d = dialog()!;
     expect(d).not.toBeNull();
     expect(d.getAttribute('aria-modal')).toBe('true');
-    const label = container.querySelector(`#${d.getAttribute('aria-labelledby')}`);
+    const label = document.getElementById(d.getAttribute('aria-labelledby')!);
     expect(label?.textContent).toBe('Name a');
     expect(d.textContent).toContain('Mission reward');
     const srcs = Array.from(d.querySelectorAll('img')).map((i) => i.getAttribute('src'));
@@ -119,7 +119,7 @@ describe('RewardReveal', () => {
     await mount([deco('a')]);
     await click('Equip now');
     expect(dialog()).not.toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Equip failed on the server');
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Equip failed on the server');
   });
 
   it('Later closes without calling the API', async () => {
@@ -164,6 +164,12 @@ describe('RewardReveal', () => {
     expect(srcs).toContain('https://assets.test/a.png');
     expect(srcs).not.toContain('https://assets.test/a.webp');
     expect(dialog()!.className).not.toMatch(/animated/);
+  });
+
+  it('is rendered in a portal on <body>, outside the host panel (so it sits over the missions popup)', async () => {
+    await mount([deco('a')]);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(dialog()!.closest('[data-testid="reward-reveal-backdrop"]')!.parentElement).toBe(document.body);
   });
 
   it('animated by default (entrance class present)', async () => {

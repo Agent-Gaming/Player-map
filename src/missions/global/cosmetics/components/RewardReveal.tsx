@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import SafeImage from '../../../../components/SafeImage';
 import { useReducedMotion } from '../../../../hooks/useReducedMotion';
 import type { ClaimReward } from '../../../shared/claimApi';
@@ -94,7 +95,8 @@ export const RewardReveal: React.FC<RewardRevealProps> = ({ reward, remaining, a
     }
   };
 
-  return (
+  // Portal to <body>: not trapped under the stacking context of the panel that rendered it (missions popup, profile...).
+  return createPortal(
     <div className={styles.backdrop} data-testid="reward-reveal-backdrop">
       <div
         ref={dialogRef}
@@ -146,6 +148,7 @@ export const RewardReveal: React.FC<RewardRevealProps> = ({ reward, remaining, a
         </div>
         {remaining > 1 && <p className={styles.more}>{remaining - 1} more reward{remaining - 1 > 1 ? 's' : ''} to show</p>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

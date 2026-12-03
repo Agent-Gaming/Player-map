@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2100; /* above the customize modal (2000) and the missions popup */
+  z-index: 5000; /* above the missions popup (3000), the customize modal (2000) and the graph legends */
 }
 
 .card {

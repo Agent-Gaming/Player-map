@@ -21,7 +21,8 @@ export async function postClaimMission(
 ): Promise<ClaimMissionResponse> {
   const token = await getAccessToken();
   if (!token) {
-    throw new ClaimError(401, 'Not authenticated');
+    // The host's auth (e.g. Privy) holds no valid access token: nothing is sent. Usually a stale or revoked session.
+    throw new ClaimError(401, 'Not authenticated: your session has expired, disconnect and reconnect your wallet');
   }
 
   const response = await fetch(workerUrl(`/api/player/missions/${missionId}/claim`), {

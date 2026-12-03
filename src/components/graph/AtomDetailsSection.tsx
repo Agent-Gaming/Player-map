@@ -243,7 +243,7 @@ const AtomDetailsSection: React.FC<AtomDetailsSectionProps> = ({
                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
                    />
                  )}
-                 {/* Covers the banner and runs below it (CSS); before the customize button and the profile picture so those stay on top. */}
+                 {/* Same box and object-fit as the banner image, above it; before the customize button so that stays on top. */}
                  <BannerDecorationOverlay
                    decoration={bannerDecoration}
                    reducedMotion={!!reducedMotion}

@@ -12,8 +12,6 @@ Target version: 2.1.0 (no bump yet).
   Chain, contract, RPC and GraphQL configuration are unchanged (still build-time; planned for a later major).
 
 ### Changed
-- **Banner decoration now runs below the banner.** It covers the banner plus 40px under it (the zone where the profile
-  picture overlaps), still stretched, still under the profile picture and the customize button.
 - **Banner decoration rendering.** The decoration is now stretched to the banner box (`object-fit: fill`, was
   `cover`) so frame-style decorations keep their edges when their ratio differs from the banner. Avatar decorations
   are unchanged.

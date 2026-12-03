@@ -231,18 +231,22 @@
   height: 160px;
   width: 100%;
   border-bottom: 1px solid var(--primary-border);
-  overflow: hidden;
+  /* Clip left/right/top like overflow:hidden did, but let the banner decoration run BELOW the banner. */
+  clip-path: inset(0 0 calc(var(--banner-decoration-extend) * -1) 0);
   position: relative;
   background-color: #000;
+  --banner-decoration-extend: 40px; /* = how far the profile picture overlaps the banner (.rowFlex margin-top) */
 }
 
-/* Banner decoration: stretched to the banner box (fill) so frame-style decorations keep their edges whatever their
-   ratio; never intercepts clicks. */
+/* Banner decoration: stretched (fill) over the banner box PLUS --banner-decoration-extend below it, so frame-style
+   decorations keep their edges and the lower edge sits over the profile info row. Painted before the profile picture
+   (later in DOM, positioned) and under the customize button (z-index 11): both stay on top. Never intercepts clicks. */
 .bannerDecoration {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% + var(--banner-decoration-extend));
   object-fit: fill;
   pointer-events: none;
 }

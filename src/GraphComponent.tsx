@@ -65,17 +65,18 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   // Records "logged in today" for the daily-login mission. Lives here (not
   // in the PlayerMap wrapper) because hosts commonly render GraphComponent
   // directly, bypassing that wrapper entirely.
-  const hasFiredSession = useRef(false);
+  const sessionRecordedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!getAccessToken || hasFiredSession.current) return;
+    // Wait for the wallet: the session must be recorded for the address whose missions are shown.
+    if (!getAccessToken || !walletAddress || sessionRecordedFor.current === walletAddress) return;
     // Lock only once a token actually resolved — getAccessToken() can
     // transiently return null while host auth is still initializing on
     // mount; locking unconditionally here would permanently skip the
     // daily-login session record for that load.
-    postSession(getAccessToken).then((result) => {
-      if (result.ok) hasFiredSession.current = true;
+    postSession(getAccessToken, walletAddress).then((result) => {
+      if (result.ok) sessionRecordedFor.current = walletAddress;
     });
-  }, [getAccessToken]);
+  }, [getAccessToken, walletAddress]);
 
   const { isLoading: gameLoading, activeGame, setActiveGameId } = useGameContext();
 

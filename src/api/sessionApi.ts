@@ -1,4 +1,4 @@
-import { workerUrl } from '../lib/workerClient';
+import { authHeaders, workerUrl } from '../lib/workerClient';
 
 export interface PostSessionResult {
   ok: boolean;
@@ -12,14 +12,17 @@ export interface PostSessionResult {
  * provide one yet (e.g. Discord Activity). Never throws — a failed
  * session call must never break app mount.
  */
-export async function postSession(getAccessToken: () => Promise<string | null>): Promise<PostSessionResult> {
+export async function postSession(
+  getAccessToken: () => Promise<string | null>,
+  address?: string
+): Promise<PostSessionResult> {
   try {
     const token = await getAccessToken();
     if (!token) return { ok: false, isNewPlayer: false };
 
     const response = await fetch(workerUrl('/api/player/session'), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: authHeaders(token, address),
     });
     if (!response.ok) return { ok: false, isNewPlayer: false };
 

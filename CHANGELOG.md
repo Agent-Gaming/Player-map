@@ -4,6 +4,12 @@
 
 Target version: 2.1.0 (no bump yet).
 
+### Fixed
+
+- Mission claim, daily-login session and archetype badge now send `X-Player-Address`. For an account with several
+  linked wallets the Worker acted on the first one, so a claim answered 409 while the screen kept showing "Claim".
+  `postSession(getAccessToken, address)` takes the address as a second argument.
+
 ### Player registration in two transactions
 
 - Creating a profile now sends one `createAtoms` and one `createTriples` (instead of 7 to 9 transactions), after a

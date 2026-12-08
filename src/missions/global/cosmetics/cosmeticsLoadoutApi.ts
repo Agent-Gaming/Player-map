@@ -1,4 +1,4 @@
-import { workerUrl } from '../../../lib/workerClient';
+import { workerUrl, PLAYER_ADDRESS_HEADER } from '../../../lib/workerClient';
 import { CosmeticsError } from '../archetype/hooks/cosmeticsApi';
 
 export type CosmeticSlot = 'banner' | 'banner_decoration' | 'avatar_decoration';
@@ -36,7 +36,7 @@ export interface LibraryItem extends CosmeticItem {
   unlocked_at?: string;
 }
 
-export const PLAYER_ADDRESS_HEADER = 'X-Player-Address';
+export { PLAYER_ADDRESS_HEADER };
 
 // With an authenticated session, tell the Worker WHICH of the user's wallets is displayed / selected in the lib.
 // The Worker only honours it if Privy vouches for that address (else 400 ADDRESS_NOT_LINKED); it keeps the shop, the

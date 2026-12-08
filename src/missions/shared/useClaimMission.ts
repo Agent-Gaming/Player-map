@@ -22,7 +22,7 @@ export function useClaimMission({ address, getAccessToken, onRewards }: UseClaim
         throw new ClaimError(401, 'No auth available for this host');
       }
       try {
-        return await postClaimMission(missionId, getAccessToken);
+        return await postClaimMission(missionId, getAccessToken, address);
       } catch (err) {
         if (err instanceof ClaimError && err.status === DUPLICATE_CLAIM_STATUS) return null;
         throw err;

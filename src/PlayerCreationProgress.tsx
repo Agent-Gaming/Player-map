@@ -1,6 +1,7 @@
 import React from "react";
 import { PlayerAlias, RegistrationPhase, IdentityCreationStep, InitItem } from './types/alias';
 import SafeImage from './components/SafeImage';
+import AgentMark from './assets/img/agent-mark.svg';
 import styles from './PlayerCreationProgress.module.css';
 
 
@@ -103,9 +104,15 @@ const TripleRow = ({ chunks }: { chunks: Chunk[] }) => (
     {chunks.map((chunk, i) =>
       chunk.kind === 'atom' ? (
         <span key={i} className={styles.atomChip}>
-          {chunk.icon && (chunk.image
-            ? <SafeImage src={chunk.image} alt={chunk.label} className={styles.atomChipImage} placeholderText="" />
-            : <span className={styles.atomChipSquare} />)}
+          {chunk.icon && (
+            // Agent Studio logo for atoms without a picture, or whose picture fails to load.
+            <SafeImage
+              src={chunk.image || AgentMark}
+              fallbackSrc={AgentMark}
+              alt={chunk.label}
+              className={chunk.image ? styles.atomChipImage : styles.atomChipLogo}
+            />
+          )}
           <span>{chunk.label}</span>
         </span>
       ) : (

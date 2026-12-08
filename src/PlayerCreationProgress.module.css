@@ -416,22 +416,20 @@
   white-space: nowrap;
 }
 
-/* Small square icon — for named atoms (pseudo, fairplay, guild, game…) */
-.atomChipSquare {
-  width: 20px;
-  height: 20px;
-  border-radius: 2px;
-  background: #3a3a58;
-  border: 1px solid #555;
-  flex-shrink: 0;
-}
-
 /* Atom picture */
 .atomChipImage {
   width: 20px;
   height: 20px;
   border-radius: 50%;
   object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* Default logo: shown whole, not cropped to a circle */
+.atomChipLogo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
   flex-shrink: 0;
 }
 

@@ -78,6 +78,7 @@ describe('player creation flow', () => {
     expect(submit).not.toHaveBeenCalled();
     expect(host.textContent).toContain('2 transactions to confirm');
     expect(host.querySelector('img[alt="Boss Fighters"]')?.getAttribute('src')).toBe('https://img.test/game.png');
+    expect(host.querySelector('img[alt="terms"], img[alt="alice"]')?.getAttribute('src')).toContain('svg');
     const profileChip = Array.from(host.querySelectorAll('span')).find(s => s.textContent === 'Profil_ID')!;
     expect(profileChip.parentElement!.children).toHaveLength(1); // name only, no circle
 

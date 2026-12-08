@@ -4,6 +4,10 @@
 
 Target version: 2.1.0 (no bump yet).
 
+### Game choice at player creation
+
+- Player creation form: a "Game" list lets a new player choose which game to create their player for (shown when two games or more are configured).
+
 ### Breaking-ish
 - **Worker URL is now configured at runtime** via `<PlayerMapProvider config={{ workerUrl }}>` or
   `configure({ workerUrl })`; the build-time `VITE_WORKER_URL` is no longer read. Consumers that relied on it must pass

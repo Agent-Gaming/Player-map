@@ -43,7 +43,7 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
   onBack,
 }) => {
   const publicClient = wagmiConfig?.publicClient;
-  const { activeGame } = useGameContext();
+  const { games, activeGame, setActiveGameId } = useGameContext();
 
   // ─── View state ─────────────────────────────────────────────────────────────
   const [showForm, setShowForm] = useState(false);
@@ -425,6 +425,11 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
     setRgpdChecked(false);
   };
 
+  const handleGameChange = (atomId: string) => {
+    setActiveGameId(atomId);
+    setSelectedGuild(''); // guilds belong to one game
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -678,6 +683,27 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
                       {walletAddrCopied && <span className={styles.copiedBadge}> ✓ Copied</span>}
                     </span>
                   </p>
+                )}
+
+                {/* Game row — which game this player is created for */}
+                {games.length >= 2 && (
+                  <div className={styles.formRow}>
+                    <label className={styles.formRowLabel} htmlFor="playermap-game">
+                      <span className={styles.rowTitle}>Game</span>
+                    </label>
+                    <div className={styles.formRowControl}>
+                      <select
+                        id="playermap-game"
+                        value={activeGame?.atomId ?? ''}
+                        onChange={e => handleGameChange(e.target.value)}
+                        className={styles.select}
+                      >
+                        {games.map(g => (
+                          <option key={g.atomId} value={g.atomId}>{g.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 )}
 
                 {/* Username row — with alias select when user has existing aliases */}

@@ -7,14 +7,17 @@ export interface PlanLabels {
   guild?: string;
   fairplay: string;
   pseudoImage?: string;
+  gameImage?: string;
+  guildImage?: string;
+  fairplayImage?: string;
 }
 
-function describeItem(key: PlanKey, l: PlanLabels): Pick<InitItem, 'type' | 'label' | 'description' | 'image'> {
+function describeItem(key: PlanKey, l: PlanLabels): Pick<InitItem, 'type' | 'label' | 'description'> {
   switch (key) {
     case 'consent-atom':
       return { type: 'atom', label: 'terms acceptance', description: 'Proof of terms acceptance' };
     case 'pseudo-atom':
-      return { type: 'atom', label: `Atom: "${l.pseudo}"`, description: 'Username atom', image: l.pseudoImage };
+      return { type: 'atom', label: `Atom: "${l.pseudo}"`, description: 'Username atom' };
     case 'account-atom':
       return { type: 'atom', label: 'Account', description: 'Wallet address atom' };
     case 'alias-triple':
@@ -22,7 +25,6 @@ function describeItem(key: PlanKey, l: PlanLabels): Pick<InitItem, 'type' | 'lab
         type: 'triple',
         label: `Account has alias ${l.pseudo}`,
         description: `[Account] — [has alias] — [${l.pseudo}]`,
-        image: l.pseudoImage,
       };
     case 'accepted-triple':
       return { type: 'triple', label: 'Account accepted terms', description: '[Account] — [accepted] — [terms]' };

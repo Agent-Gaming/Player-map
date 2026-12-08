@@ -124,18 +124,22 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
     const prepared = await register(input);
     if (!prepared) return;
 
-    let fairplay = 'fairplay';
-    if (input.withFairplay) {
-      const details = await fetchAtomDetails(ATOMS.FAIRPLAY, Network.MAINNET).catch(() => null);
-      fairplay = details?.label ?? fairplay;
-    }
+    const details = async (id?: string) =>
+      id ? fetchAtomDetails(id, Network.MAINNET).catch(() => null) : null;
+    const [fairplayAtom, guildAtom] = await Promise.all([
+      details(input.withFairplay ? ATOMS.FAIRPLAY : undefined),
+      details(input.guildId),
+    ]);
     if (lastInputRef.current !== input) return; // cancelled meanwhile
 
     const labels: PlanLabels = {
       pseudo: input.pseudo,
       game: activeGame?.label ?? 'this game',
       guild: guilds.find(g => g.atomId === input.guildId)?.label ?? input.guildId,
-      fairplay,
+      fairplay: fairplayAtom?.label ?? 'fairplay',
+      fairplayImage: fairplayAtom?.image || undefined,
+      guildImage: guildAtom?.image || undefined,
+      gameImage: activeGame?.imageUrl,
       pseudoImage: input.existingAlias
         ? aliases.find(a => a.atomId === input.existingAlias!.atomId)?.image
         : imagePreview ?? undefined,
@@ -644,6 +648,7 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
                   guildName={selectedGuild
                     ? guilds.find(g => g.atomId === selectedGuild)?.label
                     : undefined}
+                  images={planRef.current?.labels}
                   existingItems={existingItems}
                   toCreateItems={toCreateItems}
                   toDepositItems={toDepositItems}

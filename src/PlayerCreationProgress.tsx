@@ -1,5 +1,6 @@
 import React from "react";
 import { PlayerAlias, RegistrationPhase, IdentityCreationStep, InitItem } from './types/alias';
+import SafeImage from './components/SafeImage';
 import styles from './PlayerCreationProgress.module.css';
 
 
@@ -23,6 +24,7 @@ interface PlayerCreationProgressProps {
   onRetryIdentity: () => void;
   onResetIdentity: () => void;
   guildName?: string;
+  images?: AtomImages;
 
   // Context after Phase 1
   pseudo: string;
@@ -42,48 +44,76 @@ interface PlayerCreationProgressProps {
 
 // ─── Triple chip helpers ──────────────────────────────────────────────────────
 
-type ChunkAtom      = { kind: 'atom';      circle: boolean; label: string; image?: string }
+/** `icon: false` shows the name alone (Profil_ID, which has no picture). */
+type ChunkAtom      = { kind: 'atom';      icon: boolean; label: string; image?: string }
 type ChunkPredicate = { kind: 'predicate'; label: string }
 type Chunk          = ChunkAtom | ChunkPredicate
 
-const profil: ChunkAtom = { kind: 'atom', circle: true, label: 'Profil_ID' }
+export interface AtomImages {
+  pseudoImage?: string
+  gameImage?: string
+  guildImage?: string
+  fairplayImage?: string
+}
+
+const profil: ChunkAtom = { kind: 'atom', icon: false, label: 'Profil_ID' }
 const pred  = (label: string): ChunkPredicate => ({ kind: 'predicate', label })
-const atom  = (label: string, image?: string): ChunkAtom      => ({ kind: 'atom', circle: false, label, image })
+const atom  = (label: string, image?: string): ChunkAtom      => ({ kind: 'atom', icon: true, label, image })
 
 function getItemChunks(
   item: InitItem,
   pseudo: string,
   guildName: string | undefined,
   gameLabel: string,
-  resolvedClaims: Array<{ atomId: string; label: string; imageUrl?: string }>
+  resolvedClaims: Array<{ atomId: string; label: string; imageUrl?: string }>,
+  images: AtomImages,
 ): Chunk[] {
+  const username = atom(pseudo || item.label, images.pseudoImage)
+  const game = atom(gameLabel, images.gameImage)
+  const claim = () => {
+    const found = resolvedClaims.find(c => c.atomId === item.subjectId || c.atomId === item.objectId)
+    return atom(found?.label ?? item.label, found?.imageUrl ?? images.fairplayImage)
+  }
   switch (item.id) {
     case 'consent-atom':
       return [atom('terms')]
     case 'accepted-triple':
       return [profil, pred('accepted'), atom('terms')]
     case 'pseudo-atom':
-      return [atom(pseudo || item.label, item.image)]
+      return [username]
     case 'account-atom':
       return [profil]
     case 'alias-triple':
-      return [profil, pred('has alias'), atom(pseudo, item.image)]
+      return [profil, pred('has alias'), username]
     case 'guild-nested':
-      return [profil, pred('has alias'), atom(pseudo, item.image), pred('is member of'), atom(guildName ?? '…')]
-    case 'fairplay': {
-      const claimLabel = resolvedClaims.find(c => c.atomId === item.subjectId || c.atomId === item.objectId)?.label ?? item.label
-      return [profil, pred('is'), atom(claimLabel, item.image)]
-    }
+      return [profil, pred('has alias'), username, pred('is member of'), atom(guildName ?? '…', images.guildImage)]
+    case 'fairplay':
+      return [profil, pred('is'), claim()]
     case 'game-nested':
-      return [profil, pred('has alias'), atom(pseudo, item.image), pred('is player of'), atom(gameLabel)]
-    case 'context-nested': {
-      const claimLabel = resolvedClaims.find(c => c.atomId === item.objectId)?.label ?? item.label
-      return [profil, pred('is'), atom(claimLabel, item.image), pred('in'), atom(gameLabel)]
-    }
+      return [profil, pred('has alias'), username, pred('is player of'), game]
+    case 'context-nested':
+      return [profil, pred('is'), claim(), pred('in'), game]
     default:
       return [atom(item.label, item.image)]
   }
 }
+
+const TripleRow = ({ chunks }: { chunks: Chunk[] }) => (
+  <div className={styles.tripleRow}>
+    {chunks.map((chunk, i) =>
+      chunk.kind === 'atom' ? (
+        <span key={i} className={styles.atomChip}>
+          {chunk.icon && (chunk.image
+            ? <SafeImage src={chunk.image} alt={chunk.label} className={styles.atomChipImage} placeholderText="" />
+            : <span className={styles.atomChipSquare} />)}
+          <span>{chunk.label}</span>
+        </span>
+      ) : (
+        <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
+      )
+    )}
+  </div>
+);
 
 const statusLabel: Partial<Record<IdentityCreationStep, string>> = {
   'signing-consent': 'Signing terms and conditions (no fees)...',
@@ -104,6 +134,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   onRetryIdentity,
   onResetIdentity,
   guildName,
+  images = {},
   pseudo,
   aliases,
   aliasesLoading,
@@ -193,23 +224,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
             <div className={styles.initItemList}>
               {existingItems.map(item => (
                 <div key={item.id} className={styles.initItem}>
-                  <div className={styles.tripleRow}>
-                    {getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims).map((chunk, i) =>
-                      chunk.kind === 'atom' ? (
-                        <span key={i} className={styles.atomChip}>
-                          {chunk.image
-                            ? <img src={chunk.image} alt={chunk.label} className={styles.atomChipImage} />
-                            : chunk.circle
-                            ? <span className={styles.atomChipCircle} />
-                            : <span className={styles.atomChipSquare} />
-                          }
-                          <span>{chunk.label}</span>
-                        </span>
-                      ) : (
-                        <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
-                      )
-                    )}
-                  </div>
+                  <TripleRow chunks={getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims, images)} />
                 </div>
               ))}
             </div>
@@ -240,23 +255,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
                     ].join(' ')}>
                       {isDone ? '✓' : isActive ? '⟳' : '◎'}
                     </span>
-                    <div className={styles.tripleRow}>
-                      {getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims).map((chunk, i) =>
-                        chunk.kind === 'atom' ? (
-                          <span key={i} className={styles.atomChip}>
-                            {chunk.image
-                              ? <img src={chunk.image} alt={chunk.label} className={styles.atomChipImage} />
-                              : chunk.circle
-                              ? <span className={styles.atomChipCircle} />
-                              : <span className={styles.atomChipSquare} />
-                            }
-                            <span>{chunk.label}</span>
-                          </span>
-                        ) : (
-                          <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
-                        )
-                      )}
-                    </div>
+                    <TripleRow chunks={getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims, images)} />
                   </div>
                 );
               })}
@@ -291,21 +290,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
                     ].join(' ')}>
                       {isDone ? '✓' : isActive ? '⟳' : '○'}
                     </span>
-                    <div className={styles.tripleRow}>
-                      {getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims).map((chunk, i) =>
-                        chunk.kind === 'atom' ? (
-                          <span key={i} className={styles.atomChip}>
-                            {chunk.circle
-                              ? <span className={styles.atomChipCircle} />
-                              : <span className={styles.atomChipSquare} />
-                            }
-                            <span>{chunk.label}</span>
-                          </span>
-                        ) : (
-                          <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
-                        )
-                      )}
-                    </div>
+                    <TripleRow chunks={getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims, images)} />
                   </div>
                 );
               })}

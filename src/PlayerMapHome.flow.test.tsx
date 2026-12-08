@@ -4,7 +4,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PlayerMapHome from './PlayerMapHome';
 
-const GAME = { atomId: '0x1', label: 'Boss Fighters', claims: [], guilds: [] };
+const GAME = { atomId: '0x1', label: 'Boss Fighters', imageUrl: 'https://img.test/game.png', claims: [], guilds: [] };
 
 const register = vi.fn();
 const submit = vi.fn();
@@ -77,6 +77,9 @@ describe('player creation flow', () => {
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ pseudo: 'alice', gameId: '0x1' }));
     expect(submit).not.toHaveBeenCalled();
     expect(host.textContent).toContain('2 transactions to confirm');
+    expect(host.querySelector('img[alt="Boss Fighters"]')?.getAttribute('src')).toBe('https://img.test/game.png');
+    const profileChip = Array.from(host.querySelectorAll('span')).find(s => s.textContent === 'Profil_ID')!;
+    expect(profileChip.parentElement!.children).toHaveLength(1); // name only, no circle
 
     await click('Validate (4)');
     expect(submit).toHaveBeenCalledWith(PLAN, expect.any(Function));

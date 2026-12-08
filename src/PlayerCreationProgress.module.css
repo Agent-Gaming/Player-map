@@ -416,15 +416,6 @@
   white-space: nowrap;
 }
 
-/* Grey circle — for the account / Profil_ID atom */
-.atomChipCircle {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #666;
-  flex-shrink: 0;
-}
-
 /* Small square icon — for named atoms (pseudo, fairplay, guild, game…) */
 .atomChipSquare {
   width: 20px;
@@ -435,7 +426,7 @@
   flex-shrink: 0;
 }
 
-/* Profile image for alias atoms */
+/* Atom picture */
 .atomChipImage {
   width: 20px;
   height: 20px;

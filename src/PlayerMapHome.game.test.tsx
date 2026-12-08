@@ -18,11 +18,10 @@ vi.mock('./hooks/usePlayerAliases', () => ({
 vi.mock('./hooks/useRegisterPlayer', () => ({
   useRegisterPlayer: () => ({ register: vi.fn(), reset: vi.fn(), step: 'idle' }),
 }));
-vi.mock('./hooks/useBatchCreateTriple', () => ({ useBatchCreateTriple: () => ({}) }));
 vi.mock('./shared/hooks/useNetworkCheck', () => ({ useNetworkCheck: () => ({ isCorrectNetwork: true }) }));
-vi.mock('./api/fetchPlayerAliases', () => ({ fetchAccountConsent: vi.fn(), fetchFirstClaimTripleId: vi.fn() }));
+vi.mock('./api/fetchPlayerAliases', () => ({ fetchAccountConsent: vi.fn() }));
 vi.mock('./api/fetchAtomDetails', () => ({ fetchAtomDetails: vi.fn() }));
-vi.mock('./hooks/useAtomData', () => ({ Network: { MAINNET: 'mainnet' }, API_URLS: {} }));
+vi.mock('./hooks/useAtomData', () => ({ Network: { MAINNET: 'mainnet' } }));
 vi.mock('./PlayerCreationProgress', () => ({ default: () => null }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

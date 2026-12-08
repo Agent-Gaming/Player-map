@@ -29,37 +29,19 @@ export interface AliasCreationState {
 
 export type RegistrationPhase =
   | 'input'                  // user enters pseudo + guild choice
-  | 'creating-identity'      // Phase 1 in progress (atom + account + alias triple + optional nested guild)
-  | 'loading-existing'       // Phase 1 done; querying existing profile elements
-  | 'ready-to-initialize'    // Existing items loaded; showing Player Initialization screen
-  | 'creating-claims'        // Phase 2 in progress (creating to-create items)
+  | 'creating-identity'      // signature and preparation, nothing sent yet
+  | 'loading-existing'       // already a player: checking what is missing
+  | 'ready-to-initialize'    // recap screen
+  | 'creating-claims'        // transactions in progress
   | 'complete'               // everything done
   | 'error'
 
 export type IdentityCreationStep =
   | 'idle'
-  | 'signing-consent'           // EIP-712 off-chain, popup 1 (gratuit)
-  | 'creating-consent-atom'     // createAtomFromIpfsUpload — popup 2 débute ici
-  | 'creating-pseudo-atom'
-  | 'fetching-account-atom'
-  | 'creating-account-atom'
-  | 'creating-alias-triple'
-  | 'creating-accepted-triple'  // [Account] — [accepted] — [ConsentAtom]
-  | 'creating-guild-membership'
+  | 'signing-consent'   // EIP-712 off-chain signature (free)
+  | 'preparing'         // IPFS pins and on-chain reads, no transaction
   | 'success'
   | 'error'
-
-export interface IdentityCreationState {
-  step: IdentityCreationStep
-  error?: string
-  pseudoAtomId?: string    // preserved on error so retry skips atom creation
-  accountAtomId?: string   // preserved on error so retry skips account atom creation
-  aliasTripleId?: string   // vault ID of the has-alias triple (computed via calculateTripleId)
-  // Preserved on error for targeted retry
-  signature?: string        // set after popup 1 — not re-requested on retry
-  consentAtomId?: string    // set after consent atom created — not re-created on retry
-  _consentMessage?: Record<string, string>  // internal — message payload preserved for atom creation retry
-}
 
 export interface InitItem {
   id: string

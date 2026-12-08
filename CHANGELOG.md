@@ -4,6 +4,16 @@
 
 Target version: 2.1.0 (no bump yet).
 
+### Player registration in two transactions
+
+- Creating a profile now sends one `createAtoms` and one `createTriples` (instead of 7 to 9 transactions), after a
+  single recap screen. A third `depositBatch` is only sent when some links already existed without a position.
+- Positions are read on-chain, so a lagging indexer can no longer cause a second deposit on links just created.
+- A username atom that already exists is reused instead of making the creation fail.
+- A failed or refused transaction can be retried: only what is missing is sent.
+- **Breaking-ish:** the exported `useRegisterPlayer` now has `register(input)` (prepares, sends nothing) and
+  `submit(plan)`; `IdentityCreationStep` is reduced to `idle | signing-consent | preparing | success | error`.
+
 ### Game choice at player creation
 
 - Player creation form: a "Game" list lets a new player choose which game to create their player for (shown when two games or more are configured).

@@ -22,7 +22,6 @@ interface PlayerCreationProgressProps {
   identityError?: string;
   onRetryIdentity: () => void;
   onResetIdentity: () => void;
-  hasGuild: boolean;
   guildName?: string;
 
   // Context after Phase 1
@@ -36,11 +35,9 @@ interface PlayerCreationProgressProps {
   toDepositItems: InitItem[];
   onInitialize: () => void;
   isInitializing: boolean;
-  currentInitIndex: number;
+  /** What the pending transaction is doing. */
+  txStatus: string;
   initError?: string;
-
-  // Consent
-  consentAlreadyAccepted?: boolean;
 }
 
 // ─── Triple chip helpers ──────────────────────────────────────────────────────
@@ -61,6 +58,10 @@ function getItemChunks(
   resolvedClaims: Array<{ atomId: string; label: string; imageUrl?: string }>
 ): Chunk[] {
   switch (item.id) {
+    case 'consent-atom':
+      return [atom('terms')]
+    case 'accepted-triple':
+      return [profil, pred('accepted'), atom('terms')]
     case 'pseudo-atom':
       return [atom(pseudo || item.label, item.image)]
     case 'account-atom':
@@ -84,101 +85,9 @@ function getItemChunks(
   }
 }
 
-// ─── Identity progress bar ──────────────────────────────────────────────────
-const IDENTITY_STEPS: IdentityCreationStep[] = [
-  'idle',
-  'signing-consent',
-  'creating-consent-atom',
-  'creating-pseudo-atom',
-  'fetching-account-atom',
-  'creating-account-atom',
-  'creating-alias-triple',
-  'creating-accepted-triple',
-  'creating-guild-membership',
-  'success',
-];
-
 const statusLabel: Partial<Record<IdentityCreationStep, string>> = {
-  'signing-consent':           'Signing terms and conditions (no fees)...',
-  'creating-consent-atom':     'Recording legal proof...',
-  'creating-pseudo-atom':      'Creating username atom...',
-  'fetching-account-atom':     'Checking account...',
-  'creating-account-atom':     'Creating account atom...',
-  'creating-alias-triple':     'Creating alias link...',
-  'creating-accepted-triple':  'Linking consent...',
-  'creating-guild-membership': 'Creating guild membership...',
-};
-
-const IdentityProgressBar = ({
-  step,
-  hasGuild,
-  consentAlreadyAccepted,
-}: {
-  step: IdentityCreationStep;
-  hasGuild: boolean;
-  consentAlreadyAccepted: boolean;
-}) => {
-  const current = IDENTITY_STEPS.indexOf(step);
-
-  const uiSteps = [
-    ...(!consentAlreadyAccepted ? [
-      {
-        label: 'Consent',
-        doneAfter: IDENTITY_STEPS.indexOf('creating-consent-atom'),
-        activeOn: ['signing-consent', 'creating-consent-atom'],
-      },
-    ] : []),
-    {
-      label: 'Username atom',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-pseudo-atom'),
-      activeOn: ['creating-pseudo-atom'],
-    },
-    {
-      label: 'Account',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-account-atom'),
-      activeOn: ['fetching-account-atom', 'creating-account-atom'],
-    },
-    {
-      label: 'Alias link',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-alias-triple'),
-      activeOn: ['creating-alias-triple'],
-    },
-    ...(!consentAlreadyAccepted ? [
-      {
-        label: 'Consent record',
-        doneAfter: IDENTITY_STEPS.indexOf('creating-accepted-triple'),
-        activeOn: ['creating-accepted-triple'],
-      },
-    ] : []),
-    ...(hasGuild ? [{
-      label: 'Guild membership',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-guild-membership'),
-      activeOn: ['creating-guild-membership'],
-    }] : []),
-  ];
-
-  return (
-    <div className={styles.progressBar}>
-      <div className={styles.progressSteps}>
-        {uiSteps.map((s, i) => {
-          const isActive = (s.activeOn as string[]).includes(step);
-          const isDone   = current > s.doneAfter;
-          return (
-            <div key={i} className={styles.progressStep}>
-              <div className={[
-                styles.stepCircle,
-                isDone   ? styles.stepCircleDone   : '',
-                isActive ? styles.stepCircleActive : '',
-              ].join(' ')}>
-                {isDone ? '✓' : i + 1}
-              </div>
-              <p className={styles.stepLabel}>{s.label}</p>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+  'signing-consent': 'Signing terms and conditions (no fees)...',
+  'preparing':       'Preparing your profile (no transaction yet)...',
 };
 
 const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
@@ -194,7 +103,6 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   identityError,
   onRetryIdentity,
   onResetIdentity,
-  hasGuild,
   guildName,
   pseudo,
   aliases,
@@ -204,9 +112,8 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   toDepositItems,
   onInitialize,
   isInitializing,
-  currentInitIndex,
+  txStatus,
   initError,
-  consentAlreadyAccepted,
 }) => {
 
   if (!walletAddress) {
@@ -219,8 +126,6 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   if (registrationPhase === 'creating-identity') {
     return (
       <div>
-        <IdentityProgressBar step={identityStep} hasGuild={hasGuild} consentAlreadyAccepted={!!consentAlreadyAccepted} />
-
         {identityStep !== 'error' ? (
           <p className={styles.statusText}>
             {statusLabel[identityStep] ?? '...'}
@@ -271,7 +176,11 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
     const pendingCount        = toCreateItems.filter(i => i.status === 'to-create').length;
     const pendingDepositCount = toDepositItems.filter(i => i.status === 'to-deposit').length;
     const totalPending        = pendingCount + pendingDepositCount;
-    const isDepositing        = toDepositItems.some(i => i.status === 'depositing');
+    // One transaction for all atoms, one for all links, one for the deposits.
+    const txCount =
+      Number(toCreateItems.some(i => i.type === 'atom' && i.status === 'to-create')) +
+      Number(toCreateItems.some(i => i.type !== 'atom' && i.status === 'to-create')) +
+      Number(pendingDepositCount > 0);
 
     return (
       <div>
@@ -360,8 +269,8 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
           <div className={styles.initZone}>
             <p className={styles.initZoneLabel}>To create</p>
             <div className={styles.initItemList}>
-              {toCreateItems.map((item: InitItem, idx: number) => {
-                const isActive = isInitializing && idx === currentInitIndex;
+              {toCreateItems.map((item: InitItem) => {
+                const isActive = item.status === 'creating';
                 const isDone   = item.status === 'created';
                 const isErr    = item.status === 'error';
                 return (
@@ -407,6 +316,12 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
         {/* Error */}
         {initError && <p className={styles.claimError}>Error: {initError}</p>}
 
+        {!isInitializing && txCount > 0 && (
+          <p className={styles.statusText}>
+            {txCount === 1 ? '1 transaction to confirm' : `${txCount} transactions to confirm`}
+          </p>
+        )}
+
         {/* Action */}
         {!isInitializing && (
           <div className={styles.actionsRow}>
@@ -427,14 +342,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
             </button>
           </div>
         )}
-        {isInitializing && (
-          <p className={styles.statusText}>
-            {isDepositing
-              ? 'Depositing...'
-              : `Creating ${currentInitIndex + 1} / ${toCreateItems.length}...`
-            }
-          </p>
-        )}
+        {isInitializing && <p className={styles.statusText}>{txStatus || 'Checking...'}</p>}
       </div>
     );
   }

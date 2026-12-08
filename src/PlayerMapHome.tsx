@@ -5,11 +5,12 @@ import LogoAgentBg from "./assets/img/logo-agent.svg";
 import Atom from "./assets/img/atom.svg";
 import styles from "./PlayerMapHome.module.css";
 import { usePlayerAliases } from "./hooks/usePlayerAliases";
-import { fetchAccountConsent, fetchFirstClaimTripleId } from './api/fetchPlayerAliases';
+import { fetchAccountConsent } from './api/fetchPlayerAliases';
 import { fetchAtomDetails } from './api/fetchAtomDetails';
-import { Network, API_URLS } from './hooks/useAtomData';
-import { useRegisterPlayer } from "./hooks/useRegisterPlayer";
-import { useBatchCreateTriple, TripleToCreate } from "./hooks/useBatchCreateTriple";
+import { Network } from './hooks/useAtomData';
+import { useRegisterPlayer, type RegisterInput } from "./hooks/useRegisterPlayer";
+import type { PlanKey, PlanState, RegistrationPlan, TxKind } from "./registration/registrationPlan";
+import { planItems, type PlanLabels } from "./registration/planItems";
 import { useNetworkCheck } from "./shared/hooks/useNetworkCheck";
 import { NetworkSwitchMessage } from "./shared/components/NetworkSwitchMessage";
 import PlayerCreationProgress from "./PlayerCreationProgress";
@@ -49,9 +50,6 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
   const [showForm, setShowForm] = useState(false);
   const [registrationPhase, setRegistrationPhase] = useState<RegistrationPhase>('input');
   const [pseudo, setPseudo] = useState('');
-  const [pseudoAtomId, setPseudoAtomId] = useState<string | undefined>(undefined);
-  const [accountAtomId, setAccountAtomId] = useState<string | undefined>(undefined);
-  const [aliasTripleId, setAliasTripleId] = useState<string | undefined>(undefined);
 
   // ─── Form fields ─────────────────────────────────────────────────────────────
   const [pseudoInput, setPseudoInput] = useState('');
@@ -74,7 +72,7 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
   const [walletAddrCopied, setWalletAddrCopied] = useState(false);
   const [walletAddrExpanded, setWalletAddrExpanded] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
-  const [currentInitIndex, setCurrentInitIndex] = useState(0);
+  const [txStatus, setTxStatus] = useState('');
   const [initError, setInitError] = useState<string | undefined>(undefined);
 
   // ─── Hooks ──────────────────────────────────────────────────────────────────
@@ -82,34 +80,18 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
 
   const {
     register,
+    submit,
+    inspect,
     reset: resetIdentity,
     step: identityStep,
     isRegistering,
     error: identityError,
-    pseudoAtomId: reg_pseudoAtomId,
-    accountAtomId: reg_accountAtomId,
-    aliasTripleId: reg_aliasTripleId,
+    errorText,
   } = useRegisterPlayer({
     walletConnected,
     walletAddress,
     publicClient,
-    guildId: selectedGuild,
-    existingAccountAtomId: accountAtomId,
-    existingPseudoAtomId: useExistingAlias
-      ? aliases.find(a => a.atomId === selectedExistingAlias)?.atomId
-      : undefined,
-    existingAliasTripleId: useExistingAlias
-      ? aliases.find(a => a.atomId === selectedExistingAlias)?.tripleId
-      : undefined,
-    consentAlreadyAccepted,
     chainId: publicClient?.chain?.id,
-  });
-
-  const { batchCreateTriple, checkTripleExists, computeTripleId, depositOnVaultsWithoutPosition } = useBatchCreateTriple({
-    walletConnected,
-    walletAddress,
-    publicClient,
-    network: Network.MAINNET,
   });
 
   const { isCorrectNetwork, currentChainId, targetChainId, switchNetwork } = useNetworkCheck({
@@ -120,32 +102,64 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
   const guilds = activeGame?.guilds ?? [];
   const hasExistingAliases = !aliasesLoading && aliases && aliases.length > 0;
 
+  // What will be sent, and the names to show for it. Fixed when the recap is built.
+  const planRef = useRef<{ plan: RegistrationPlan; labels: PlanLabels } | null>(null);
+  const lastInputRef = useRef<RegisterInput | null>(null);
+
+  const aliasName = (raw: string) => {
+    try { return JSON.parse(raw).name || raw; } catch { return raw; }
+  };
+
+  const showItems = (plan: RegistrationPlan, state: PlanState, labels: PlanLabels) => {
+    const { existing, toCreate, toDeposit } = planItems(plan, state, labels);
+    setExistingItems(existing);
+    setToCreateItems(toCreate);
+    setToDepositItems(toDeposit);
+  };
+
+  /** Prepares the registration (no transaction) and opens the recap. */
+  const prepare = useCallback(async (input: RegisterInput) => {
+    lastInputRef.current = input;
+    setRegistrationPhase('creating-identity');
+    const prepared = await register(input);
+    if (!prepared) return;
+
+    let fairplay = 'fairplay';
+    if (input.withFairplay) {
+      const details = await fetchAtomDetails(ATOMS.FAIRPLAY, Network.MAINNET).catch(() => null);
+      fairplay = details?.label ?? fairplay;
+    }
+    if (lastInputRef.current !== input) return; // cancelled meanwhile
+
+    const labels: PlanLabels = {
+      pseudo: input.pseudo,
+      game: activeGame?.label ?? 'this game',
+      guild: guilds.find(g => g.atomId === input.guildId)?.label ?? input.guildId,
+      fairplay,
+      pseudoImage: input.existingAlias
+        ? aliases.find(a => a.atomId === input.existingAlias!.atomId)?.image
+        : imagePreview ?? undefined,
+    };
+    planRef.current = { plan: prepared.plan, labels };
+    showItems(prepared.plan, prepared.state, labels);
+    setRegistrationPhase('ready-to-initialize');
+  }, [register, activeGame, guilds, aliases, imagePreview]);
+
   // ─── Auto-transition: returning user already has account atom ────────────────
   useEffect(() => {
     if (!aliasesLoading && playerAtomId && showForm && registrationPhase === 'input') {
 
       if (hasConfirmedPlayer) {
-        // Already registered for this game → skip form, go to Phase 2 check
-        const primary = aliases.find(a => a.isPrimary);
-        if (primary) {
-          let primaryPseudo = primary.pseudo;
-          try { primaryPseudo = JSON.parse(primaryPseudo).name || primaryPseudo; } catch { /* use raw */ }
-          setPseudo(primaryPseudo);
-          setPseudoAtomId(primary.atomId);
-          setAliasTripleId(primary.tripleId);
-          setAccountAtomId(playerAtomId);
-        }
+        // Already registered for this game → skip form, check what is missing
         setRegistrationPhase('loading-existing');
       } else {
         // Has alias from another game → stay on form, pre-select existing alias
         setUseExistingAlias(true);
-        setAccountAtomId(playerAtomId);
       }
 
       // Check if consent was already accepted on-chain (both cases)
-      const acceptedId = PREDICATES.ACCEPTED;
-      if (playerAtomId && !playerAtomId.startsWith('<')) {
-        fetchAccountConsent(playerAtomId, acceptedId).then(result => {
+      if (!playerAtomId.startsWith('<')) {
+        fetchAccountConsent(playerAtomId, PREDICATES.ACCEPTED).then(result => {
           if (result.exists) setConsentAlreadyAccepted(true);
         }).catch(() => {/* silently ignore */});
       }
@@ -153,15 +167,21 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
   }, [playerAtomId, aliasesLoading, showForm, hasConfirmedPlayer]);
   // Note: registrationPhase intentionally NOT in deps (avoid re-trigger)
 
-  // ─── Transition after Phase 1 success → loading-existing ─────────────────────
   useEffect(() => {
-    if (identityStep === 'success' && registrationPhase === 'creating-identity') {
-      if (reg_pseudoAtomId) setPseudoAtomId(reg_pseudoAtomId);
-      if (reg_accountAtomId) setAccountAtomId(reg_accountAtomId);
-      if (reg_aliasTripleId) setAliasTripleId(reg_aliasTripleId);
-      setRegistrationPhase('loading-existing');
-    }
-  }, [identityStep, registrationPhase, reg_pseudoAtomId, reg_accountAtomId, reg_aliasTripleId]);
+    if (registrationPhase !== 'loading-existing' || !playerAtomId || !activeGame) return;
+    const primary = aliases.find(a => a.isPrimary);
+    if (!primary) return;
+    const name = aliasName(primary.pseudo);
+    setPseudo(name);
+    prepare({
+      pseudo: name,
+      existingAlias: { atomId: primary.atomId, tripleId: primary.tripleId },
+      accountAtomId: playerAtomId,
+      consentAlreadyAccepted: true, // this path never asked for consent
+      gameId: activeGame.atomId,
+      withFairplay: activeGame.claims.length > 0,
+    });
+  }, [registrationPhase]);
 
   // ─── Notify parent when registration is complete (triggers cache invalidation) ─
   useEffect(() => {
@@ -170,257 +190,35 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
     }
   }, [registrationPhase, onRegistrationComplete]);
 
-  // ─── Check existing items — defined before the useEffect that calls it ────────
-  const checkExistingItems = useCallback(async () => {
-    if (!accountAtomId || !aliasTripleId || !pseudoAtomId) return;
-    const gamesId = activeGame?.atomId;
-    if (!gamesId) return;
-    const isPlayerOfId = PREDICATES.IS_PLAYER_OF;
-    const isMemberOfId = PREDICATES.IS_MEMBER_OF;
-
-    // Check [aliasTripleId] → IS_PLAYER_OF → [gamesId]
-    const gameExists = await checkTripleExists(
-      BigInt(aliasTripleId), BigInt(isPlayerOfId), BigInt(gamesId)
-    );
-
-    const guildName = selectedGuild
-      ? guilds.find(g => g.atomId === selectedGuild)?.label ?? selectedGuild
-      : null;
-
-    // Check guild membership on-chain
-    let guildExists = false;
-    if (selectedGuild) {
-      guildExists = await checkTripleExists(
-        BigInt(aliasTripleId), BigInt(isMemberOfId), BigInt(selectedGuild)
-      );
-    }
-
-    // Phase 1 items are always existing (created during identity step)
-    const phase1Items: InitItem[] = [
-      {
-        id: 'pseudo-atom', type: 'atom',
-        label: `Atom: "${pseudo}"`,
-        description: 'Username atom',
-        status: 'existing',
-        image: aliases?.find(a => a.atomId === pseudoAtomId)?.image,
-      },
-      {
-        id: 'account-atom', type: 'atom',
-        label: `Account: ${accountAtomId.slice(0, 8)}...`,
-        description: 'Wallet address atom',
-        status: 'existing',
-      },
-      {
-        id: 'alias-triple', type: 'triple',
-        label: `Account has alias ${pseudo}`,
-        description: `[Account] — [has alias] — [${pseudo}]`,
-        status: 'existing',
-        image: aliases?.find(a => a.atomId === pseudoAtomId)?.image,
-      },
-    ];
-    if (guildName) {
-      phase1Items.push({
-        id: 'guild-nested', type: 'nested-triple',
-        label: `(has alias) is member of ${guildName}`,
-        description: `Nested: (alias triple) — [is member of] — [${guildName}]`,
-        status: guildExists ? 'existing' : 'to-create',
-      });
-    }
-
-    const existing: InitItem[] = phase1Items.filter(i => i.status === 'existing');
-    const toCreate: InitItem[] = phase1Items.filter(i => i.status === 'to-create');
-
-    const gameLabel = activeGame?.label ?? 'this game';
-    const claims = activeGame?.claims ?? [];
-    const firstClaim = claims[0] ?? null;
-    const isId = PREDICATES.IS;
-    const inId = PREDICATES.IN;
-
-    // Maps item.id → term_id for existing triples that need position checks
-    const depositCheckMap = new Map<string, string>();
-
-    // alias-triple: (account → HAS_ALIAS → pseudo) — phase-1 triple, user must hold shares
-    const aliasTermId = `0x${(await computeTripleId(BigInt(accountAtomId), BigInt(PREDICATES.HAS_ALIAS), BigInt(pseudoAtomId))).toString(16).padStart(64, '0')}`;
-    depositCheckMap.set('alias-triple', aliasTermId);
-
-    // game-nested: (alias triple) → is player of → game
-    if (gameExists) {
-      const termId = `0x${(await computeTripleId(BigInt(aliasTripleId), BigInt(isPlayerOfId), BigInt(gamesId))).toString(16).padStart(64, '0')}`;
-      depositCheckMap.set('game-nested', termId);
-      existing.push({
-        id: 'game-nested', type: 'nested-triple',
-        label: `(has alias) is player of ${gameLabel}`,
-        description: `Nested: (alias triple) — [is player of] — [${gameLabel}]`,
-        status: 'existing',
-      });
-    } else {
-      toCreate.push({
-        id: 'game-nested', type: 'nested-triple',
-        label: `(has alias) is player of ${gameLabel}`,
-        description: `Nested: (alias triple) — [is player of] — [${gameLabel}]`,
-        status: 'to-create',
-        subjectId: aliasTripleId,
-        predicateId: isPlayerOfId,
-        objectId: gamesId,
-      });
-    }
-
-    // fairplay + context-nested: (Account is fairplay) in game
-    // ATOMS.FAIRPLAY is the canonical fairplay concept atom (PLAYER_QUALITY_1 in PlayerMapGraph).
-    // claims[0].atomId is the predefined TRIPLE term_id for graph display — NOT the fairplay atom.
-    if (firstClaim) {
-      const fairplayAtomId = ATOMS.FAIRPLAY;
-
-      // Fetch the actual on-chain label of the fairplay atom.
-      // firstClaim.label resolves from the predefined claim TRIPLE id, not the fairplay atom — so it's wrong.
-      const fairplayDetails = await fetchAtomDetails(fairplayAtomId, Network.MAINNET);
-      const fairplayLabel = fairplayDetails?.label ?? 'fairplay';
-
-      // Query GraphQL for the existing (accountAtom → IS → fairplayAtom) triple.
-      // Returns the on-chain term_id if found (same pattern as aliasTripleId retrieval).
-      const existingFirstClaimTripleId = await fetchFirstClaimTripleId(
-        accountAtomId, isId, fairplayAtomId
-      );
-
-      if (existingFirstClaimTripleId) {
-        // Triple exists from a previous registration (same or another game)
-        const fairplayTermId = `0x${(await computeTripleId(BigInt(accountAtomId), BigInt(isId), BigInt(fairplayAtomId))).toString(16).padStart(64, '0')}`;
-        depositCheckMap.set('fairplay', fairplayTermId);
-        existing.push({
-          id: 'fairplay', type: 'triple',
-          label: fairplayLabel,                                // used by getItemChunks 'fairplay' case
-          description: `[Account] — [is] — [${fairplayLabel}]`,
-          status: 'existing',
-        });
-
-        // Check context-nested using the retrieved triple ID as subject
-        const contextExists = await checkTripleExists(
-          BigInt(existingFirstClaimTripleId), BigInt(inId), BigInt(gamesId)
-        );
-        if (contextExists) {
-          const contextTermId = `0x${(await computeTripleId(BigInt(existingFirstClaimTripleId), BigInt(inId), BigInt(gamesId))).toString(16).padStart(64, '0')}`;
-          depositCheckMap.set('context-nested', contextTermId);
-          existing.push({
-            id: 'context-nested', type: 'nested-triple',
-            label: fairplayLabel,                             // used by getItemChunks 'context-nested' case as claimLabel
-            description: `Nested: (is ${fairplayLabel}) — [in] — [${gameLabel}]`,
-            status: 'existing',
-          });
-        } else {
-          toCreate.push({
-            id: 'context-nested', type: 'nested-triple',
-            label: fairplayLabel,                             // used by getItemChunks 'context-nested' case as claimLabel
-            description: `Nested: (is ${fairplayLabel}) — [in] — [${gameLabel}]`,
-            status: 'to-create',
-          });
-        }
-      } else {
-        // Brand new player — create (Account → IS → fairplayAtom) first, then context-nested
-        toCreate.push({
-          id: 'fairplay', type: 'triple',
-          label: fairplayLabel,
-          description: `[Account] — [is] — [${fairplayLabel}]`,
-          status: 'to-create',
-          subjectId: accountAtomId,
-          predicateId: isId,
-          objectId: fairplayAtomId,
-        });
-        toCreate.push({
-          id: 'context-nested', type: 'nested-triple',
-          label: fairplayLabel,
-          description: `Nested: (is ${fairplayLabel}) — [in] — [${gameLabel}]`,
-          status: 'to-create',
-        });
-      }
-    }
-
-    // ── Batch check positions for existing phase-2 triples ─────────────────────
-    // Items where the triple exists but user has 0 shares need a deposit.
-    const toDeposit: InitItem[] = [];
-    if (depositCheckMap.size > 0 && walletAddress) {
-      const termIds = [...depositCheckMap.values()];
-      const apiUrl = API_URLS[Network.MAINNET];
-      try {
-        const posRes = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            query: `query CheckPositions($termIds: [String!]!, $account: String!) {
-              positions(where: { term_id: { _in: $termIds }, account_id: { _ilike: $account }, shares: { _gt: 0 } }) {
-                term_id
-              }
-            }`,
-            variables: { termIds, account: walletAddress.toLowerCase() },
-          }),
-        });
-        const posData = await posRes.json();
-        const withPos = new Set<string>(
-          (posData.data?.positions ?? []).map((p: any) => (p.term_id as string).toLowerCase())
-        );
-
-        for (const [itemId, termId] of depositCheckMap) {
-          if (!withPos.has(termId.toLowerCase())) {
-            const item = existing.find(e => e.id === itemId);
-            if (item) {
-              toDeposit.push({ ...item, status: 'to-deposit' });
-              const idx = existing.findIndex(e => e.id === itemId);
-              if (idx !== -1) existing.splice(idx, 1);
-            }
-          }
-        }
-      } catch {
-        // Position check failed — treat all as having positions (safe fallback: deposit step will catch it)
-      }
-    }
-
-    setToDepositItems(toDeposit);
-    setExistingItems(existing);
-    setToCreateItems(toCreate);
-    setRegistrationPhase('ready-to-initialize');
-  }, [accountAtomId, aliasTripleId, pseudoAtomId, pseudo, selectedGuild, aliases, activeGame, guilds,
-      walletAddress, checkTripleExists, computeTripleId]);
-
-  // ─── Trigger existence checks when entering loading-existing ──────────────────
-  useEffect(() => {
-    if (
-      registrationPhase === 'loading-existing' &&
-      accountAtomId &&
-      aliasTripleId &&
-      pseudoAtomId
-    ) {
-      checkExistingItems().catch(err => {
-        console.error('Phase 2 check error:', err);
-        setRegistrationPhase('error');
-      });
-    }
-  }, [registrationPhase, accountAtomId, aliasTripleId, pseudoAtomId, checkExistingItems]);
-
   // ─── Handlers ────────────────────────────────────────────────────────────────
   const handleOpenForm = () => {
     setShowForm(true);
     if (onCreatePlayer) onCreatePlayer();
   };
 
-  const handleBack = () => {
-    setShowForm(false);
-    setRegistrationPhase('input');
+  const resetProgress = () => {
     resetIdentity();
-    setPseudoInput('');
+    planRef.current = null;
+    lastInputRef.current = null;
+    setRegistrationPhase('input');
     setPseudo('');
-    setPseudoAtomId(undefined);
-    setAccountAtomId(undefined);
-    setAliasTripleId(undefined);
+    setExistingItems([]);
+    setToCreateItems([]);
+    setToDepositItems([]);
+    setIsInitializing(false);
+    setTxStatus('');
+    setInitError(undefined);
+  };
+
+  const handleBack = () => {
+    resetProgress();
+    setShowForm(false);
+    setPseudoInput('');
     setSelectedGuild('');
     setImageFile(null);
     setImagePreview(null);
     setUseExistingAlias(false);
     setSelectedExistingAlias('');
-    setExistingItems([]);
-    setToCreateItems([]);
-    setToDepositItems([]);
-    setIsInitializing(false);
-    setCurrentInitIndex(0);
-    setInitError(undefined);
     setConsentAlreadyAccepted(false);
     setRgpdChecked(false);
   };
@@ -440,133 +238,62 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
   };
 
   const handleValidate = () => {
-    if (useExistingAlias && selectedExistingAlias) {
-      // Existing alias: find by atomId, extract display name, skip pseudo/alias/guild creation
-      // but still run the consent flow (sign + consent atom + accepted triple) if not already accepted
-      const selectedAlias = aliases.find(a => a.atomId === selectedExistingAlias);
-      if (!selectedAlias) return;
-      let label = selectedAlias.pseudo;
-      try { label = JSON.parse(selectedAlias.pseudo).name || selectedAlias.pseudo; } catch { /* use raw */ }
-      setPseudo(label);
-      setPseudoAtomId(selectedAlias.atomId);
-      setAliasTripleId(selectedAlias.tripleId);
-      // accountAtomId already set in useEffect (= playerAtomId)
-      setRegistrationPhase('creating-identity');
-      register(label); // useRegisterPlayer skips pseudo/account/alias/guild, runs consent if needed
-      return;
-    }
-
-    const username = pseudoInput.trim();
-    if (!username) return;
-    setPseudo(username);
-    setRegistrationPhase('creating-identity');
-    register(username, imageFile ?? undefined);
+    if (!activeGame) return;
+    const alias = useExistingAlias ? aliases.find(a => a.atomId === selectedExistingAlias) : undefined;
+    if (useExistingAlias && !alias) return;
+    const name = alias ? aliasName(alias.pseudo) : pseudoInput.trim();
+    if (!name) return;
+    setPseudo(name);
+    prepare({
+      pseudo: name,
+      imageFile: alias ? undefined : imageFile ?? undefined,
+      existingAlias: alias ? { atomId: alias.atomId, tripleId: alias.tripleId } : undefined,
+      accountAtomId: playerAtomId || undefined,
+      consentAlreadyAccepted,
+      gameId: activeGame.atomId,
+      guildId: selectedGuild || undefined,
+      withFairplay: activeGame.claims.length > 0,
+    });
   };
 
-  const handleRetryIdentity = () => { register(pseudo, imageFile ?? undefined); };
+  const handleRetryIdentity = () => { if (lastInputRef.current) prepare(lastInputRef.current); };
 
-  const handleResetIdentity = () => {
-    resetIdentity();
-    setRegistrationPhase('input');
-    setPseudo('');
-    setPseudoAtomId(undefined);
-    setAccountAtomId(undefined);
-    setAliasTripleId(undefined);
-  };
-
-  const handleInitialize = useCallback(async () => {
-    if (!accountAtomId || !aliasTripleId) return;
-    const gamesId = activeGame?.atomId;
-    if (!gamesId) return;
-
-    const pending = toCreateItems.filter(i => i.status === 'to-create');
-
+  const handleInitialize = async () => {
+    const current = planRef.current;
+    if (!current) return;
     setIsInitializing(true);
     setInitError(undefined);
     setRegistrationPhase('creating-claims');
 
-    const isId = PREDICATES.IS;
-    const isPlayerOfId = PREDICATES.IS_PLAYER_OF;
-    const inId = PREDICATES.IN;
-    const isMemberOfId = PREDICATES.IS_MEMBER_OF;
-    const firstClaim = activeGame?.claims?.[0] ?? null;
+    const onTx = (kind: TxKind, keys: PlanKey[], status: 'pending' | 'done') => {
+      const mark = (items: InitItem[], next: InitItem['status']) =>
+        items.map(i => (keys.includes(i.id as PlanKey) ? { ...i, status: next } : i));
+      if (kind === 'deposit') {
+        setToDepositItems(prev => mark(prev, status === 'pending' ? 'depositing' : 'deposited'));
+      } else {
+        setToCreateItems(prev => mark(prev, status === 'pending' ? 'creating' : 'created'));
+      }
+      if (status === 'pending') {
+        setTxStatus({ atoms: 'Creating atoms...', triples: 'Creating links...', deposit: 'Depositing...' }[kind]);
+      }
+    };
 
     try {
-      // ── Batch 1: game-nested + guild-nested + first-claim ──────────────────
-      const batch1: TripleToCreate[] = [];
-      const batch1Ids: string[] = [];
-
-      for (const item of pending) {
-        if (item.id === 'game-nested') {
-          batch1.push({ subjectId: BigInt(aliasTripleId), predicateId: BigInt(isPlayerOfId), objectId: BigInt(gamesId) });
-          batch1Ids.push(item.id);
-        } else if (item.id === 'guild-nested' && selectedGuild) {
-          batch1.push({ subjectId: BigInt(aliasTripleId), predicateId: BigInt(isMemberOfId), objectId: BigInt(selectedGuild) });
-          batch1Ids.push(item.id);
-        } else if (item.id === 'fairplay' && firstClaim) {
-          // Object is the canonical fairplay atom (PLAYER_QUALITY_1), not firstClaim.atomId which is a predefined triple ID
-          batch1.push({ subjectId: BigInt(accountAtomId), predicateId: BigInt(isId), objectId: BigInt(ATOMS.FAIRPLAY) });
-          batch1Ids.push(item.id);
-        }
-      }
-
-      const hasContextNested = pending.some(i => i.id === 'context-nested');
-
-      // No new triples to create — skip directly to deposit step below
-
-      if (batch1.length > 0) {
-        setToCreateItems(prev => prev.map(i => batch1Ids.includes(i.id) ? { ...i, status: 'creating' } : i));
-        await batchCreateTriple(batch1);
-        setToCreateItems(prev => prev.map(i => batch1Ids.includes(i.id) ? { ...i, status: 'created' } : i));
-      }
-
-      // ── Batch 2: context-nested ─────────────────────────────────────────────
-      // The subject is the (Account → IS → fairplay) triple.
-      // For returning users: it was fetched from GraphQL in checkExistingItems.
-      // For new users: it was just created in batch1 — compute its ID via SDK (deterministic).
-      if (hasContextNested && firstClaim) {
-        const computedId = await computeTripleId(BigInt(accountAtomId), BigInt(isId), BigInt(ATOMS.FAIRPLAY));
-        const firstClaimTripleId = `0x${computedId.toString(16)}`;
-        setToCreateItems(prev => prev.map(i => i.id === 'context-nested' ? { ...i, status: 'creating' } : i));
-        await batchCreateTriple([{
-          subjectId: BigInt(firstClaimTripleId),
-          predicateId: BigInt(inId),
-          objectId: BigInt(gamesId),
-        }]);
-        setToCreateItems(prev => prev.map(i => i.id === 'context-nested' ? { ...i, status: 'created' } : i));
-      }
-
-      // ── Deposit step: ensure user has position on all initialization vaults ───
-      // Collects term_ids of all relevant triples and deposits on those without position.
-      const aliasTermId = `0x${(await computeTripleId(BigInt(accountAtomId), BigInt(PREDICATES.HAS_ALIAS), BigInt(pseudoAtomId!!))).toString(16).padStart(64, '0')}`;
-      const isPlayerOfTermId = `0x${(await computeTripleId(BigInt(aliasTripleId), BigInt(isPlayerOfId), BigInt(gamesId))).toString(16).padStart(64, '0')}`;
-      const vaultsToCheck: string[] = [aliasTermId, isPlayerOfTermId];
-
-      if (selectedGuild) {
-        const isMemberOfTermId = `0x${(await computeTripleId(BigInt(aliasTripleId), BigInt(isMemberOfId), BigInt(selectedGuild))).toString(16).padStart(64, '0')}`;
-        vaultsToCheck.push(isMemberOfTermId);
-      }
-
-      if (firstClaim) {
-        const fairplayTripleTermId = `0x${(await computeTripleId(BigInt(accountAtomId), BigInt(isId), BigInt(ATOMS.FAIRPLAY))).toString(16).padStart(64, '0')}`;
-        const contextTripleTermId = `0x${(await computeTripleId(BigInt(fairplayTripleTermId), BigInt(inId), BigInt(gamesId))).toString(16).padStart(64, '0')}`;
-        vaultsToCheck.push(fairplayTripleTermId, contextTripleTermId);
-      }
-
-      setToDepositItems(prev => prev.map(i => ({ ...i, status: 'depositing' as const })));
-      await depositOnVaultsWithoutPosition(vaultsToCheck);
-      setToDepositItems(prev => prev.map(i => ({ ...i, status: 'deposited' as const })));
-
-      setIsInitializing(false);
+      await submit(current.plan, onTx);
       setRegistrationPhase('complete');
     } catch (err) {
-      setToCreateItems(prev => prev.map(i => i.status === 'creating' ? { ...i, status: 'error' } : i));
-      setInitError(err instanceof Error ? err.message : String(err));
-      setIsInitializing(false);
+      console.error('Registration transaction failed:', err);
+      // Show what did go through, so Retry only sends the rest.
+      await inspect(current.plan)
+        .then(state => showItems(current.plan, state, current.labels))
+        .catch(() => undefined);
+      setInitError(errorText(err));
       setRegistrationPhase('ready-to-initialize');
+    } finally {
+      setIsInitializing(false);
+      setTxStatus('');
     }
-  }, [accountAtomId, aliasTripleId, toCreateItems, selectedGuild, activeGame,
-      batchCreateTriple, computeTripleId, depositOnVaultsWithoutPosition]);
+  };
 
   const isValidateDisabled =
     (useExistingAlias ? !selectedExistingAlias : !pseudoInput.trim()) ||
@@ -910,11 +637,10 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
                   isCreatingIdentity={isRegistering}
                   identityError={identityError}
                   onRetryIdentity={handleRetryIdentity}
-                  onResetIdentity={handleResetIdentity}
+                  onResetIdentity={resetProgress}
                   pseudo={pseudo}
                   aliases={aliases}
                   aliasesLoading={aliasesLoading}
-                  hasGuild={Boolean(selectedGuild)}
                   guildName={selectedGuild
                     ? guilds.find(g => g.atomId === selectedGuild)?.label
                     : undefined}
@@ -923,9 +649,8 @@ const PlayerMapHome: React.FC<PlayerMapHomeProps> = ({
                   toDepositItems={toDepositItems}
                   onInitialize={handleInitialize}
                   isInitializing={isInitializing}
-                  currentInitIndex={currentInitIndex}
+                  txStatus={txStatus}
                   initError={initError}
-                  consentAlreadyAccepted={consentAlreadyAccepted}
                 />
 
               </div>

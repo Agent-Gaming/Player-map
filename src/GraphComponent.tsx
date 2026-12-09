@@ -118,16 +118,7 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   // just another branch below rendering its modal.
   const [openQuestMissionId, setOpenQuestMissionId] = useState<string | null>(null);
 
-  // Auto-open archetype once for a genuinely first-ever visit (isNewPlayer
-  // from POST /session), same one-shot ref-guard pattern as PlayerMapView's
-  // hasFiredSession. Preferences has no equivalent auto-open — click-to-launch
-  // only.
   const hasAutoOpenedArchetype = useRef(false);
-  useEffect(() => {
-    if (!isNewPlayer || hasAutoOpenedArchetype.current) return;
-    hasAutoOpenedArchetype.current = true;
-    setOpenQuestMissionId('archetype');
-  }, [isNewPlayer]);
 
   // ── Nœud sélectionné ─────────────────────────────────────────────────────────
   const [selectedNode, setSelectedNode] = useState<any>(null);
@@ -182,6 +173,15 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   const isProfileLoading = hasConfirmedPlayer && sidebarLoading;
   // Accès complet au map : triple "is player of" + alias existant, ou juste après inscription
   const canAccessMap = justRegistered || (hasConfirmedPlayer && !!myAtomDetails);
+
+  // Auto-open the archetype questionnaire once, for a genuinely first-ever visit (isNewPlayer, from POST /session),
+  // and only once the player has created their profile: not over the "Create your player" screen. Same one-shot
+  // ref-guard pattern as PlayerMapView's hasFiredSession. Preferences has no equivalent auto-open (click-to-launch).
+  useEffect(() => {
+    if (!isNewPlayer || !canAccessMap || hasAutoOpenedArchetype.current) return;
+    hasAutoOpenedArchetype.current = true;
+    setOpenQuestMissionId('archetype');
+  }, [isNewPlayer, canAccessMap]);
 
 
   // Reset justRegistered and show speakup page when switching games.

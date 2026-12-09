@@ -355,7 +355,7 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 64px 24px 12px;
+  padding: 52px 20px 8px;
   user-select: none;
   -webkit-user-select: none;
   margin: 10px 6px 10px 0; /* keeps the scrollbar off the rounded edge */

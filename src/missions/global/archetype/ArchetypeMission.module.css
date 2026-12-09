@@ -12,6 +12,8 @@
   align-items: center;
   padding: 24px;
   box-sizing: border-box;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(2px);
 }
 
 .contentWrapper {
@@ -23,14 +25,14 @@
 }
 
 .card {
+  /* Same frame as the main Missions popup (MissionsExpanded .popup + .corePopUp): outer ring, then the darker core. */
   width: min(94vw, 980px);
   height: min(86vh, 680px);
   display: flex;
   flex-direction: column;
-  background-color: #0a0a0a;
-  background: #111111;
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-  border: 1px solid var(--primary-border);
+  background-color: #0f0f0f;
+  box-shadow: inset 0 0 0 5px #171717, 0 4px 30px rgba(0, 0, 0, 0.1);
+  border: 1px solid #2a2a2a;
   border-radius: 40px;
   overflow: hidden;
   padding: 5px;

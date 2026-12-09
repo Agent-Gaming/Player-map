@@ -342,5 +342,8 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 56px 0 16px;
+  padding: 52px 24px 12px;
+  margin: 10px 6px 10px 0; /* keeps the scrollbar off the rounded edge */
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
 }

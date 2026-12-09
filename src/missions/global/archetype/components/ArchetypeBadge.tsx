@@ -20,10 +20,10 @@ const ArchetypeBadge: React.FC<ArchetypeBadgeProps> = ({ address, onClose, getAc
         <p className={styles.status}>Failed to load your archetype right now.</p>
       )}
       {!isLoading && !error && archetype && (
-        <>
+        <div className={styles.row}>
           <ArchetypeCard archetype={archetype} />
           <ArchetypeBadgePicker address={address} getAccessToken={getAccessToken} />
-        </>
+        </div>
       )}
       <button type="button" className={styles.closeBtn} onClick={onClose}>
         Close

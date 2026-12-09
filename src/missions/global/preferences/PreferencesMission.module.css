@@ -201,22 +201,27 @@
 /* ── Read-only results view (completed mission, click-to-view) ─────────── */
 
 .resultsWrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  max-width: 720px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px 32px;
+  max-width: 820px;
   width: 100%;
   margin: 0 auto;
-  padding: 24px;
+  padding: 0 8px;
   box-sizing: border-box;
+}
+
+.resultsWrapper > .doneTitle {
+  grid-column: 1 / -1;
+  text-align: center;
+  margin-bottom: 4px;
 }
 
 .resultsGroup {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 100%;
+  gap: 8px;
+  min-width: 0;
 }
 
 .resultsGroupTitle {
@@ -312,5 +317,8 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 56px 0 16px;
+  padding: 52px 24px 12px;
+  margin: 10px 6px 10px 0; /* keeps the scrollbar off the rounded edge */
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
 }

@@ -4,8 +4,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   margin: auto;
+  width: 100%;
+}
+
+/* Archetype and badge side by side when there is room, stacked otherwise */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px 40px;
+  width: 100%;
 }
 
 .status {

@@ -334,3 +334,13 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Body of the popup card for the non-form screens (loading, results): scrolls inside the card, the close button stays put. */
+.scrollBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 56px 0 16px;
+}

@@ -19,6 +19,19 @@ type FlowPhase = 'intro' | 'steps' | 'submitting' | 'done';
 // Simpler sibling of ArchetypeMission.tsx: one question type (checkboxes),
 // no intensity/direction, no archetype-style reveal — just confirm the
 // questionnaire is saved so the user can go claim it from the mission card.
+
+/** Popup card shared by the screens that are not the form itself (loading, results): same frame, close button and inner scroll. */
+const PopupCard: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => (
+  <div className={styles.overlay}>
+    <div className={styles.card}>
+      <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
+        <FaTimes style={{ width: 14, height: 14, flexShrink: 0 }} />
+      </button>
+      <div className={styles.scrollBody}>{children}</div>
+    </div>
+  </div>
+);
+
 const PreferencesMission: React.FC<PreferencesMissionProps> = ({
   isOpen,
   walletConnected,
@@ -113,10 +126,9 @@ const PreferencesMission: React.FC<PreferencesMissionProps> = ({
 
   if (completionLoading) {
     return (
-      <div className={styles.overlay}>
-       
+      <PopupCard onClose={onClose}>
         <p className={styles.loadingText}>Loading...</p>
-      </div>
+      </PopupCard>
     );
   }
 
@@ -158,13 +170,7 @@ const PreferencesMission: React.FC<PreferencesMissionProps> = ({
   if (completion?.completed) {
     const selectedTripleIds = new Set(completion.selectedTripleIds);
     return (
-      <div className={styles.overlay}>
-        <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
-            <FaTimes style={{ width: 14, height: 14, flexShrink: 0 }} />
-          </button>
-        <div className={styles.contentWrapper}>
-          
-        </div>
+      <PopupCard onClose={onClose}>
         <div className={styles.resultsWrapper}>
           <span className={styles.doneTitle}>Your preferences</span>
           {PREFERENCE_QUESTIONS.map(question => {
@@ -181,16 +187,13 @@ const PreferencesMission: React.FC<PreferencesMissionProps> = ({
             );
           })}
         </div>
-      </div>
+      </PopupCard>
     );
   }
 
   if (phase === 'submitting' || phase === 'done') {
     return (
-      <div className={styles.overlay}>
-        <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
-          <FaTimes style={{ width: 14, height: 14, flexShrink: 0 }} />
-        </button>
+      <PopupCard onClose={onClose}>
         <div className={styles.doneBlock}>
           {phase === 'submitting' && !submitError ? (
             <p className={styles.doneText}>Saving your preferences on-chain…</p>
@@ -210,7 +213,7 @@ const PreferencesMission: React.FC<PreferencesMissionProps> = ({
             </>
           )}
         </div>
-      </div>
+      </PopupCard>
     );
   }
 

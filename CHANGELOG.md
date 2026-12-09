@@ -6,6 +6,9 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
+- Mission popups (archetype, preferences): the loading, result ("Your preferences", archetype reveal and badge) and
+  saving screens now render inside the same card as the forms, with the close button and an inner scroll, instead of
+  floating on the bare overlay. The preferences results screen had a broken structure (empty block, close button outside).
 - After creating a profile, the name, picture and missions no longer wait for a reload: the player data is re-read every
   3 s (up to ~90 s) until the indexer has it, instead of caching the empty first answer.
 - The archetype questionnaire auto-open is decided from the wallet, not only from the session ping: first visit or

@@ -25,19 +25,34 @@
 }
 
 .card {
-  /* Same frame as the main Missions popup (MissionsExpanded .popup + .corePopUp): outer ring, then the darker core. */
+  /* Exact frame of the main Missions popup (MissionsExpanded .popup + .corePopUp): translucent blurred ring, then the #0f0f0f core. */
   width: min(94vw, 980px);
   height: min(86vh, 680px);
   display: flex;
   flex-direction: column;
-  background-color: #0f0f0f;
-  box-shadow: inset 0 0 0 5px #171717, 0 4px 30px rgba(0, 0, 0, 0.1);
-  border: 1px solid #2a2a2a;
+  background: #1111117a;
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(50px);
+  -webkit-backdrop-filter: blur(50px);
+  border: 1px solid var(--primary-border);
   border-radius: 40px;
   overflow: hidden;
   padding: 5px;
   margin-left: auto;
   margin-right: auto;
+  position: relative;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background-color: #0f0f0f;
+  border-radius: 37px;
+  pointer-events: none;
+}
+
+.card > :not(.closeBtn) {
   position: relative;
 }
 

@@ -6,8 +6,10 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
-- The archetype questionnaire auto-opens for a first-ever visit only once the player has created their profile, not over
-  the "Create your player" screen.
+- After creating a profile, the name, picture and missions no longer wait for a reload: the player data is re-read every
+  3 s (up to ~90 s) until the indexer has it, instead of caching the empty first answer.
+- The archetype questionnaire auto-open is decided from the wallet, not only from the session ping: first visit or
+  profile just created, questionnaire untouched, once per wallet (remembered in the browser).
 - Mission claim, daily-login session and archetype badge now send `X-Player-Address`. For an account with several
   linked wallets the Worker acted on the first one, so a claim answered 409 while the screen kept showing "Claim".
   `postSession(getAccessToken, address)` takes the address as a second argument.

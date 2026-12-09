@@ -12,8 +12,6 @@
   align-items: center;
   padding: 24px;
   box-sizing: border-box;
-  background-color: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(2px);
 }
 
 .contentWrapper {
@@ -58,18 +56,16 @@
 
 
 .closeBtn {
-  /* Fixed to the viewport, not the content column — on a short screen the
-     content can overflow and scroll, but the close button must always stay
-     reachable regardless of scroll position or content height. */
+  /* Same button, same spot as the main Missions popup header. */
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 36px;
-  height: 36px;
+  top: 28px;
+  right: 25px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1a1a26;
+  background: transparent;
   border: 1px solid #444;
   border-radius: 50%;
   color: #888;
@@ -359,7 +355,9 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: 52px 24px 12px;
+  padding: 64px 24px 12px;
+  user-select: none;
+  -webkit-user-select: none;
   margin: 10px 6px 10px 0; /* keeps the scrollbar off the rounded edge */
   scrollbar-width: thin;
   scrollbar-color: #444 transparent;

@@ -6,6 +6,9 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
+- Mission popups (archetype, preferences): same frame, close button and position as the main Missions popup, and no
+  extra dimmed layer stacked over it. Result screens redesigned: unselectable text, hover animations, light-grey
+  borders instead of yellow.
 - Mission popups (archetype, preferences): the loading, result ("Your preferences", archetype reveal and badge) and
   saving screens now render inside the same card as the forms, with the close button and an inner scroll, instead of
   floating on the bare overlay. The preferences results screen had a broken structure (empty block, close button outside).

@@ -32,15 +32,23 @@
   border: 2px solid transparent;
   border-radius: 8px;
   cursor: pointer;
-  transition: border-color 0.2s, opacity 0.2s;
+  transition: border-color 0.2s, opacity 0.2s, transform 0.2s ease, background-color 0.2s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.option:hover:not(:disabled),
+.optionSelected:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.02);
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 .option:hover {
-  border-color: #444;
+  border-color: #8a8a8a;
 }
 
 .optionSelected {
-  border-color: var(--color-primary);
+  border-color: #d0d0d0;
 }
 
 .option:disabled,

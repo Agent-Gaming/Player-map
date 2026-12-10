@@ -16,13 +16,31 @@
   font-weight: bold;
   font-size: 0.85em;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, transform 0.15s ease, box-shadow 0.15s ease;
   background-color: transparent;
 }
 
 .action {
   color: #000;
   background-color: #FFFFFF;
+}
+
+.action:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.action:active {
+  transform: translateY(0) scale(0.95);
+  box-shadow: none;
+  transition-duration: 0.05s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action:hover,
+  .action:active {
+    transform: none;
+  }
 }
 
 .claimed,

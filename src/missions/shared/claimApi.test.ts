@@ -44,4 +44,22 @@ describe('postSession', () => {
     await postSession(async () => 'tok', '0xShown');
     expect((fetchSpy.mock.calls[0] as any)[1].headers['X-Player-Address']).toBe('0xShown');
   });
+
+  it('concurrent and immediate repeat calls for one wallet send a single request', async () => {
+    const fetchSpy = vi.fn(async () => new Response('{"isNewPlayer":true}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const token = async () => 'tok';
+    const [a, b] = await Promise.all([postSession(token, '0xShared'), postSession(token, '0xshared')]);
+    const c = await postSession(token, '0xShared');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect([a, b, c].map((r) => r.isNewPlayer)).toEqual([true, true, true]);
+  });
+
+  it('a failed call is not kept: the next one retries', async () => {
+    const fetchSpy = vi.fn(async () => new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    await postSession(async () => 'tok', '0xFail');
+    await postSession(async () => 'tok', '0xFail');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
 });

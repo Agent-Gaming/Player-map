@@ -162,7 +162,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <h2 className={styles.title}>Customize profile</h2>
           {shopUrl && (
             <a className={styles.shopLink} href={shopUrl}>
-              Shop
+              <span className={styles.shopLinkCore}>Shop</span>
             </a>
           )}
         </div>

@@ -31,21 +31,56 @@
 }
 
 .shopLink {
-  display: inline-flex;
+  /* Same look as the navbar Feedback button (TopNavBar .feedbackBtn): glass pill, white core, rotating halo. */
+  display: flex;
   align-items: center;
-  height: 32px;
-  padding: 0 16px;
+  justify-content: center;
+  height: 39px;
+  padding: 0 3px;
   border-radius: 20px;
-  border: 1px solid #444;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  background: #4545457a;
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(50px);
+  border: 1px solid var(--primary-border);
   text-decoration: none;
-  transition: background-color 0.15s;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
 }
 
-.shopLink:hover {
-  background-color: #262626;
+.shopLinkCore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 33px;
+  padding: 0 14px;
+  background-color: #fff;
+  border: 1px solid rgb(49, 49, 49);
+  border-radius: 20px;
+  color: #080808;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.shopLink::after {
+  content: " ";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: 100px;
+  height: 50px;
+  background: linear-gradient(to left, rgb(0, 213, 255), yellow, red, rgb(50, 255, 50));
+  filter: blur(10px);
+  transform: translateY(-50%);
+  animation: shopHalo 17s infinite;
+}
+
+@keyframes shopHalo {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .shopLink:focus-visible {

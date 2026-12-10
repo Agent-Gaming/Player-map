@@ -6,6 +6,7 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
+- Customize profile: the Shop link uses the navbar Feedback button style, so it stands out.
 - Claim / Link mission buttons react to hover and click (small lift and press).
 - Archetype result: badge image shown in the card above the name and equipped automatically (one badge per archetype);
   the "Choisis ton badge" picker and the "Close" button are gone.

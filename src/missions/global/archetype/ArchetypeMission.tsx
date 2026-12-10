@@ -205,7 +205,7 @@ const ArchetypeMission: React.FC<ArchetypeMissionProps> = ({
   if (completion?.completed) {
     return (
       <PopupCard onClose={onClose}>
-        <ArchetypeBadge address={walletAddress} onClose={onClose} getAccessToken={getAccessToken} />
+        <ArchetypeBadge address={walletAddress} getAccessToken={getAccessToken} />
       </PopupCard>
     );
   }
@@ -218,7 +218,8 @@ const ArchetypeMission: React.FC<ArchetypeMissionProps> = ({
           archetype={phase === 'reveal' ? archetype : null}
           submitError={submitError ?? revealError}
           onRetry={handleRetry}
-          onClose={onClose}
+          address={walletAddress}
+          getAccessToken={getAccessToken}
         />
       </PopupCard>
     );

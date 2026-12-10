@@ -2,7 +2,7 @@
 
 .card {
   background-color: #1a1a2e;
-  padding: 32px 40px;
+  padding: 24px 40px;
   border-radius: 12px;
   text-align: center;
   max-width: 480px;
@@ -57,4 +57,12 @@
   color: #ccc;
   font-size: 0.95em;
   line-height: 1.5;
+}
+
+.image {
+  display: block;
+  width: 220px;
+  height: 220px;
+  margin: 0 auto 12px;
+  object-fit: contain;
 }

@@ -13,7 +13,8 @@ interface ArchetypeRevealProps {
   archetype: PlayerArchetypeResponse | null;
   submitError: string | null;
   onRetry: () => void;
-  onClose: () => void;
+  address: string;
+  getAccessToken?: () => Promise<string | null>;
 }
 
 const ArchetypeReveal: React.FC<ArchetypeRevealProps> = ({
@@ -21,7 +22,8 @@ const ArchetypeReveal: React.FC<ArchetypeRevealProps> = ({
   archetype,
   submitError,
   onRetry,
-  onClose,
+  address,
+  getAccessToken,
 }) => {
   const [messageIndex, setMessageIndex] = useState(0);
 
@@ -55,10 +57,7 @@ const ArchetypeReveal: React.FC<ArchetypeRevealProps> = ({
 
   return (
     <div className={styles.wrapper}>
-      <ArchetypeCard archetype={archetype} animate />
-      <button type="button" className={styles.closeBtn} onClick={onClose}>
-        Close
-      </button>
+      <ArchetypeCard archetype={archetype} address={address} getAccessToken={getAccessToken} animate />
     </div>
   );
 };

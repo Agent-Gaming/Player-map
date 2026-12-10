@@ -6,6 +6,8 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
+- Archetype result: badge image shown in the card above the name and equipped automatically (one badge per archetype);
+  the "Choisis ton badge" picker and the "Close" button are gone.
 - Mission popups (archetype, preferences): same frame, close button and position as the main Missions popup, and no
   extra dimmed layer stacked over it. Result screens redesigned: unselectable text, hover animations, light-grey
   borders instead of yellow.

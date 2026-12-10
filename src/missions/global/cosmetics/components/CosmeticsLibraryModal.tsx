@@ -3,7 +3,7 @@ import SafeImage from '../../../../components/SafeImage';
 import { useLibrary } from '../useLibrary';
 import { useUpdateLoadout } from '../useUpdateLoadout';
 import type { CosmeticItem, LibraryItem } from '../cosmeticsLoadoutApi';
-import { markSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from '../cosmeticsNew';
+import { markItemsSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from '../cosmeticsNew';
 import { CosmeticsError } from '../../archetype/hooks/cosmeticsApi';
 import styles from './CosmeticsLibraryModal.module.css';
 
@@ -109,15 +109,20 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'banner' | 'banner_decoration' | 'avatar_decoration'>('banner');
 
-  // Computed once per opening: closing the modal stores "now" as the last visit, so the markers clear next time.
+  // A marker goes away when its item is clicked (remembered), not when the modal closes.
+  const [clickedIds, setClickedIds] = useState<ReadonlySet<string>>(new Set());
   const newIds = useMemo(() => newItemIds(items, readLastSeen(address), new Date(), readSeenIds(address)), [items, address, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 
-  const closeAndMarkSeen = () => {
-    markSeen(address);
-    onClose();
+  const pick = (select: (item: CosmeticItem | null) => void) => (item: CosmeticItem | null) => {
+    if (item) {
+      markItemsSeen(address, [item.id]);
+      setClickedIds((ids) => new Set(ids).add(item.id));
+    }
+    select(item);
   };
+  const unseenIds = new Set([...newIds].filter((id) => !clickedIds.has(id)));
 
   const banners = items.filter((i) => i.slot === 'banner');
   const bannerDecorations = items.filter((i) => i.slot === 'banner_decoration');
@@ -126,7 +131,7 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
   const handleCancel = () => {
     reset();
     setSaveError(null);
-    closeAndMarkSeen();
+    onClose();
   };
 
   const handleConfirm = async () => {
@@ -143,11 +148,11 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
         updates.push(updateLoadout({ slot: 'avatar_decoration', itemId: draftDecoration?.id ?? null }));
       }
       if (updates.length === 0) {
-        closeAndMarkSeen();
+        onClose();
         return;
       }
       await Promise.all(updates);
-      closeAndMarkSeen();
+      onClose();
     } catch (err) {
       // Previous (real, server-side) selection is untouched — nothing
       // partially committed, draft stays as-is so the user can just retry.
@@ -199,9 +204,9 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <Section
             title="Banners"
             items={banners}
-            newIds={newIds}
+            newIds={unseenIds}
             selectedId={draftBanner?.id ?? null}
-            onSelect={onSelectBanner}
+            onSelect={pick(onSelectBanner)}
             reducedMotion={reducedMotion}
             noneLabel="None (default banner)"
           />
@@ -209,9 +214,9 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <Section
             title="Banner decorations"
             items={bannerDecorations}
-            newIds={newIds}
+            newIds={unseenIds}
             selectedId={draftBannerDecoration?.id ?? null}
-            onSelect={onSelectBannerDecoration}
+            onSelect={pick(onSelectBannerDecoration)}
             reducedMotion={reducedMotion}
             noneLabel="None"
             wide
@@ -220,9 +225,9 @@ export const CosmeticsLibraryModal: React.FC<CosmeticsLibraryModalProps> = ({
           <Section
             title="Decorations"
             items={decorations}
-            newIds={newIds}
+            newIds={unseenIds}
             selectedId={draftDecoration?.id ?? null}
-            onSelect={onSelectDecoration}
+            onSelect={pick(onSelectDecoration)}
             reducedMotion={reducedMotion}
             noneLabel="None"
           />

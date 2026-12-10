@@ -6,6 +6,8 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
+- Customize profile: the "New" marker disappears when the item is clicked (no longer when the modal closes), and after
+  7 days at most.
 - Customize profile: the Shop link uses the navbar Feedback button style, so it stands out.
 - Claim / Link mission buttons react to hover and click (small lift and press).
 - Archetype result: badge image shown in the card above the name and equipped automatically (one badge per archetype);

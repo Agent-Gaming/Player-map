@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { markItemsSeen, markSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from './cosmeticsNew';
+import { markItemsSeen, newItemIds, readLastSeen, readSeenIds, sourceLabel } from './cosmeticsNew';
 import type { LibraryItem } from './cosmeticsLoadoutApi';
 
 const item = (o: Partial<LibraryItem>): LibraryItem => ({ id: 'a', slot: 'avatar_decoration', name: 'A', src: 's', src_static: 't', equipped: false, ...o });
@@ -15,7 +15,7 @@ describe('newItemIds', () => {
     item({ id: 'legacy' }), // Worker without rewards: no fields
   ];
   it('flags items unlocked after the last visit only', () => {
-    expect([...newItemIds(items, '2026-11-10T00:00:00.000Z')]).toEqual(['fresh']);
+    expect([...newItemIds(items, '2026-11-10T00:00:00.000Z', new Date('2026-11-12T00:00:00.000Z'))]).toEqual(['fresh']);
   });
   it('first visit (nothing stored): only items unlocked in the last 7 days are new, older ones count as seen', () => {
     const now = new Date('2026-11-25T12:00:00.000Z');
@@ -29,26 +29,21 @@ describe('newItemIds', () => {
     ];
     expect([...newItemIds(first, null, now)].sort()).toEqual(['sixDays', 'today']);
   });
-  it('existing store: the stored time wins, whatever the 7-day window', () => {
+  it('a marker never lasts more than 7 days, even with an older stored visit', () => {
     const now = new Date('2026-11-25T12:00:00.000Z');
-    const stored = '2026-11-01T00:00:00.000Z'; // a month ago: items from 3 weeks ago are still new
     const list = [
+      item({ id: 'recent', source: 'purchase', unlocked_at: '2026-11-22T00:00:00.000Z' }),
       item({ id: 'threeWeeks', source: 'reward', unlocked_at: '2026-11-04T00:00:00.000Z' }),
-      item({ id: 'beforeVisit', source: 'reward', unlocked_at: '2026-10-20T00:00:00.000Z' }),
     ];
-    expect([...newItemIds(list, stored, now)]).toEqual(['threeWeeks']);
+    expect([...newItemIds(list, '2026-11-01T00:00:00.000Z', now)]).toEqual(['recent']);
   });
 });
 
-describe('last seen storage', () => {
-  it('is per address, case-insensitive, and written on markSeen', () => {
-    expect(readLastSeen('0xABC')).toBeNull();
-    markSeen('0xABC', new Date('2026-11-25T10:00:00.000Z'));
-    expect(readLastSeen('0xabc')).toBe('2026-11-25T10:00:00.000Z');
+describe('last seen storage (written by earlier versions)', () => {
+  it('is read per address, case-insensitive, and tolerates no address', () => {
+    window.localStorage.setItem('playermap:cosmetics:lastSeen:0xabc', '2026-11-25T10:00:00.000Z');
+    expect(readLastSeen('0xABC')).toBe('2026-11-25T10:00:00.000Z');
     expect(readLastSeen('0xdef')).toBeNull();
-  });
-  it('does nothing without an address', () => {
-    markSeen(undefined);
     expect(readLastSeen(undefined)).toBeNull();
   });
 });

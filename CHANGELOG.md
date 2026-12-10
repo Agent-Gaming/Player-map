@@ -6,6 +6,7 @@ Target version: 2.1.0 (no bump yet).
 
 ### Fixed
 
+- The right panel restored on load (e.g. the profile) is no longer replaced by Speak up when the first game resolves.
 - Customize profile: the "New" marker disappears when the item is clicked (no longer when the modal closes), and after
   7 days at most.
 - Customize profile: the Shop link uses the navbar Feedback button style, so it stands out.

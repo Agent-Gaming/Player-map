@@ -194,8 +194,13 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   }, [walletAddress, canAccessMap, isNewPlayer, justRegistered, archetypeCompletion]);
 
 
-  // Reset justRegistered and show speakup page when switching games.
+  // Reset justRegistered and show speakup page when switching games. Not when the first game merely resolves on mount:
+  // that would override the restored panel (e.g. a host sending the player back to their profile).
+  const previousGameId = useRef<string>();
   useEffect(() => {
+    const previous = previousGameId.current;
+    previousGameId.current = activeGame?.atomId;
+    if (!previous || previous === activeGame?.atomId) return;
     setJustRegistered(false);
     setRightPanelMode("speakup");
   }, [activeGame?.atomId]);

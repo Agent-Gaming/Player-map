@@ -1,4 +1,4 @@
-import { workerUrl } from '../../../../lib/workerClient';
+import { authHeaders, workerUrl } from '../../../../lib/workerClient';
 
 export interface ArchetypeBadgeOption {
   id: string;
@@ -51,7 +51,7 @@ export async function putArchetypeBadge(
   const response = await fetch(workerUrl(`/api/player/${address}/cosmetics/archetype-badge`), {
     method: 'PUT',
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...authHeaders(token, address),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ item_id: itemId }),

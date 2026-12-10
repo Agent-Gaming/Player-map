@@ -21,6 +21,31 @@ export interface UseAtomCreationProps {
   publicClient?: any;
 }
 
+const pinataJwt = (): string => {
+  const jwt = getPinataConstants()?.PINATA_CONFIG?.JWT_KEY;
+  if (!jwt) throw new Error('Pinata JWT not configured — call setPinataConstants() with PINATA_CONFIG');
+  return jwt as string;
+};
+
+/** Pins a JSON object and returns the `ipfs://` URI to store on-chain (a bare CID would not resolve). */
+export const pinJsonUri = async (json: object): Promise<`ipfs://${string}`> => {
+  const pin = await uploadJsonToPinata(pinataJwt(), json);
+  return `ipfs://${pin.IpfsHash}`;
+};
+
+/** Pins a schema.org Thing (name + optional image). IPFS image URLs are stored as gateway URLs. */
+export const pinThingUri = (input: IpfsAtomInput): Promise<`ipfs://${string}`> => {
+  const image = input.image && isIpfsUrl(input.image) ? ipfsToHttpUrl(input.image) : input.image;
+  return pinJsonUri({
+    '@context': 'https://schema.org',
+    '@type': 'Thing',
+    name: input.name,
+    description: input.description ?? '',
+    image: image ?? '',
+    url: '',
+  });
+};
+
 export const useAtomCreation = ({ walletConnected, walletAddress, publicClient }: UseAtomCreationProps) => {
   const writeConfig = {
     address: ATOM_CONTRACT_ADDRESS as Address,
@@ -52,26 +77,8 @@ export const useAtomCreation = ({ walletConnected, walletAddress, publicClient }
     if (!walletConnected || !walletAddress) {
       throw new Error('Wallet not connected');
     }
-    const imageUrl = input.image && isIpfsUrl(input.image)
-      ? ipfsToHttpUrl(input.image)
-      : input.image;
-
-    const pinataConstants = getPinataConstants();
-    if (!pinataConstants?.PINATA_CONFIG?.JWT_KEY) {
-      throw new Error('Pinata JWT not configured — call setPinataConstants() with PINATA_CONFIG');
-    }
-    const thingJson = {
-      '@context': 'https://schema.org',
-      '@type': 'Thing',
-      name: input.name,
-      description: input.description ?? '',
-      image: imageUrl ?? '',
-      url: '',
-    };
-
-    console.log('[createAtom] ▶ name:', input.name, '| image:', imageUrl ?? '(none)');
-    const pinResult = await uploadJsonToPinata(pinataConstants.PINATA_CONFIG.JWT_KEY as string, thingJson);
-    const ipfsUri: `ipfs://${string}` = `ipfs://${pinResult.IpfsHash}`;
+    console.log('[createAtom] ▶ name:', input.name);
+    const ipfsUri = await pinThingUri(input);
     const result = await createAtomFromIpfsUri(writeConfig, ipfsUri);
     console.log('[createAtom] ✓ atomId:', result.state.termId, '| ipfsHash:', result.uri);
     return {
@@ -146,13 +153,8 @@ export const useAtomCreation = ({ walletConnected, walletAddress, publicClient }
     if (!walletConnected || !walletAddress) {
       throw new Error('Wallet not connected');
     }
-    const pinataConstants = getPinataConstants();
-    if (!pinataConstants?.PINATA_CONFIG?.JWT_KEY) {
-      throw new Error('Pinata JWT not configured — call setPinataConstants() with PINATA_CONFIG');
-    }
     console.log('[createConsentAtom] ▶ uploading consent JSON to IPFS');
-    const pinResult = await uploadJsonToPinata(pinataConstants.PINATA_CONFIG.JWT_KEY as string, consentJson);
-    const ipfsUri: `ipfs://${string}` = `ipfs://${pinResult.IpfsHash}`;
+    const ipfsUri = await pinJsonUri(consentJson);
     const result = await createAtomFromIpfsUri(writeConfig, ipfsUri);
     console.log('[createConsentAtom] ✓ atomId:', result.state.termId, '| uri:', result.uri);
     return { atomId: BigInt(result.state.termId) };

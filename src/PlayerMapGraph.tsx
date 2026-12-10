@@ -45,6 +45,16 @@ const PlayerMapGraph: React.FC<PlayerMapGraphProps> = ({
   const { activeGame } = useGameContext()
   const gamesId = activeGame?.atomId
 
+  // GameContext hands out a new activeGame object on every re-resolve. The graph reloads
+  // whenever its config changes identity, so only rebuild it when the ids change.
+  const graphKey = activeGame
+    ? JSON.stringify([
+        activeGame.atomId,
+        activeGame.guilds.map(g => g.atomId),
+        activeGame.claims.map(c => c.atomId),
+      ])
+    : '';
+
   // Build fetchTriplesForPlayerMap constants from GameContext.
   // NOTE: activeGame.claims contains triple term_ids (PREDEFINED_CLAIM_IDS),
   //       not atom IDs for IS-predicate filtering.
@@ -86,7 +96,8 @@ const PlayerMapGraph: React.FC<PlayerMapGraphProps> = ({
       OFFICIAL_GUILDS,
       PREDEFINED_CLAIM_IDS,
     };
-  }, [activeGame]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graphKey]);
 
   return (
     <div className={styles.wrapper}>

@@ -1,4 +1,4 @@
-import { workerUrl } from '../../lib/workerClient';
+import { authHeaders, workerUrl } from '../../lib/workerClient';
 
 // A reward granted BY this claim (Worker field `rewards`, additive: absent from a Worker that predates it).
 export interface ClaimReward {
@@ -29,7 +29,8 @@ export class ClaimError extends Error {
 
 export async function postClaimMission(
   missionId: string,
-  getAccessToken: () => Promise<string | null>
+  getAccessToken: () => Promise<string | null>,
+  address?: string
 ): Promise<ClaimMissionResponse> {
   const token = await getAccessToken();
   if (!token) {
@@ -39,7 +40,7 @@ export async function postClaimMission(
 
   const response = await fetch(workerUrl(`/api/player/missions/${missionId}/claim`), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: authHeaders(token, address),
   });
 
   if (!response.ok) {

@@ -23,13 +23,15 @@
 }
 
 .card {
+  /* Exact frame of the main Missions popup (MissionsExpanded .popup + .corePopUp): translucent blurred ring, then the #0f0f0f core. */
   width: min(94vw, 980px);
   height: min(86vh, 680px);
   display: flex;
   flex-direction: column;
-  background-color: #0a0a0a;
-  background: #111111;
+  background: #1111117a;
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(50px);
+  -webkit-backdrop-filter: blur(50px);
   border: 1px solid var(--primary-border);
   border-radius: 40px;
   overflow: hidden;
@@ -39,20 +41,31 @@
   position: relative;
 }
 
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  background-color: #0f0f0f;
+  border-radius: 37px;
+  pointer-events: none;
+}
+
+.card > :not(.closeBtn) {
+  position: relative;
+}
+
 
 .closeBtn {
-  /* Fixed to the viewport, not the content column — on a short screen the
-     content can overflow and scroll, but the close button must always stay
-     reachable regardless of scroll position or content height. */
+  /* Same button, same spot as the main Missions popup header. */
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 36px;
-  height: 36px;
+  top: 28px;
+  right: 25px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1a1a26;
+  background: transparent;
   border: 1px solid #444;
   border-radius: 50%;
   color: #888;
@@ -333,4 +346,19 @@
 .nextBtn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Body of the popup card for the non-form screens (loading, results): scrolls inside the card, the close button stays put. */
+.scrollBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 52px 20px 8px;
+  user-select: none;
+  -webkit-user-select: none;
+  margin: 10px 6px 10px 0; /* keeps the scrollbar off the rounded edge */
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
 }

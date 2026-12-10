@@ -4,6 +4,43 @@
 
 Target version: 2.1.0 (no bump yet).
 
+### Fixed
+
+- The right panel restored on load (e.g. the profile) is no longer replaced by Speak up when the first game resolves.
+- Customize profile: the "New" marker disappears when the item is clicked (no longer when the modal closes), and after
+  7 days at most.
+- Customize profile: the Shop link uses the navbar Feedback button style, so it stands out.
+- Claim / Link mission buttons react to hover and click (small lift and press).
+- Archetype result: badge image shown in the card above the name and equipped automatically (one badge per archetype);
+  the "Choisis ton badge" picker and the "Close" button are gone.
+- Mission popups (archetype, preferences): same frame, close button and position as the main Missions popup, and no
+  extra dimmed layer stacked over it. Result screens redesigned: unselectable text, hover animations, light-grey
+  borders instead of yellow.
+- Mission popups (archetype, preferences): the loading, result ("Your preferences", archetype reveal and badge) and
+  saving screens now render inside the same card as the forms, with the close button and an inner scroll, instead of
+  floating on the bare overlay. The preferences results screen had a broken structure (empty block, close button outside).
+- After creating a profile, the name, picture and missions no longer wait for a reload: the player data is re-read every
+  3 s (up to ~90 s) until the indexer has it, instead of caching the empty first answer.
+- The archetype questionnaire auto-open is decided from the wallet, not only from the session ping: first visit or
+  profile just created, questionnaire untouched, once per wallet (remembered in the browser).
+- Mission claim, daily-login session and archetype badge now send `X-Player-Address`. For an account with several
+  linked wallets the Worker acted on the first one, so a claim answered 409 while the screen kept showing "Claim".
+  `postSession(getAccessToken, address)` takes the address as a second argument.
+
+### Player registration in two transactions
+
+- Creating a profile now sends one `createAtoms` and one `createTriples` (instead of 7 to 9 transactions), after a
+  single recap screen. A third `depositBatch` is only sent when some links already existed without a position.
+- Positions are read on-chain, so a lagging indexer can no longer cause a second deposit on links just created.
+- A username atom that already exists is reused instead of making the creation fail.
+- A failed or refused transaction can be retried: only what is missing is sent.
+- **Breaking-ish:** the exported `useRegisterPlayer` now has `register(input)` (prepares, sends nothing) and
+  `submit(plan)`; `IdentityCreationStep` is reduced to `idle | signing-consent | preparing | success | error`.
+
+### Game choice at player creation
+
+- Player creation form: a "Game" list lets a new player choose which game to create their player for (shown when two games or more are configured).
+
 ### Breaking-ish
 - **Worker URL is now configured at runtime** via `<PlayerMapProvider config={{ workerUrl }}>` or
   `configure({ workerUrl })`; the build-time `VITE_WORKER_URL` is no longer read. Consumers that relied on it must pass

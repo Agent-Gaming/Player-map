@@ -1,5 +1,7 @@
 import React from "react";
 import { PlayerAlias, RegistrationPhase, IdentityCreationStep, InitItem } from './types/alias';
+import SafeImage from './components/SafeImage';
+import AgentMark from './assets/img/agent-mark.svg';
 import styles from './PlayerCreationProgress.module.css';
 
 
@@ -22,8 +24,8 @@ interface PlayerCreationProgressProps {
   identityError?: string;
   onRetryIdentity: () => void;
   onResetIdentity: () => void;
-  hasGuild: boolean;
   guildName?: string;
+  images?: AtomImages;
 
   // Context after Phase 1
   pseudo: string;
@@ -36,149 +38,93 @@ interface PlayerCreationProgressProps {
   toDepositItems: InitItem[];
   onInitialize: () => void;
   isInitializing: boolean;
-  currentInitIndex: number;
+  /** What the pending transaction is doing. */
+  txStatus: string;
   initError?: string;
-
-  // Consent
-  consentAlreadyAccepted?: boolean;
 }
 
 // ─── Triple chip helpers ──────────────────────────────────────────────────────
 
-type ChunkAtom      = { kind: 'atom';      circle: boolean; label: string; image?: string }
+/** `icon: false` shows the name alone (Profil_ID, which has no picture). */
+type ChunkAtom      = { kind: 'atom';      icon: boolean; label: string; image?: string }
 type ChunkPredicate = { kind: 'predicate'; label: string }
 type Chunk          = ChunkAtom | ChunkPredicate
 
-const profil: ChunkAtom = { kind: 'atom', circle: true, label: 'Profil_ID' }
+export interface AtomImages {
+  pseudoImage?: string
+  gameImage?: string
+  guildImage?: string
+  fairplayImage?: string
+}
+
+const profil: ChunkAtom = { kind: 'atom', icon: false, label: 'Profil_ID' }
 const pred  = (label: string): ChunkPredicate => ({ kind: 'predicate', label })
-const atom  = (label: string, image?: string): ChunkAtom      => ({ kind: 'atom', circle: false, label, image })
+const atom  = (label: string, image?: string): ChunkAtom      => ({ kind: 'atom', icon: true, label, image })
 
 function getItemChunks(
   item: InitItem,
   pseudo: string,
   guildName: string | undefined,
   gameLabel: string,
-  resolvedClaims: Array<{ atomId: string; label: string; imageUrl?: string }>
+  resolvedClaims: Array<{ atomId: string; label: string; imageUrl?: string }>,
+  images: AtomImages,
 ): Chunk[] {
+  const username = atom(pseudo || item.label, images.pseudoImage)
+  const game = atom(gameLabel, images.gameImage)
+  const claim = () => {
+    const found = resolvedClaims.find(c => c.atomId === item.subjectId || c.atomId === item.objectId)
+    return atom(found?.label ?? item.label, found?.imageUrl ?? images.fairplayImage)
+  }
   switch (item.id) {
+    case 'consent-atom':
+      return [atom('terms')]
+    case 'accepted-triple':
+      return [profil, pred('accepted'), atom('terms')]
     case 'pseudo-atom':
-      return [atom(pseudo || item.label, item.image)]
+      return [username]
     case 'account-atom':
       return [profil]
     case 'alias-triple':
-      return [profil, pred('has alias'), atom(pseudo, item.image)]
+      return [profil, pred('has alias'), username]
     case 'guild-nested':
-      return [profil, pred('has alias'), atom(pseudo, item.image), pred('is member of'), atom(guildName ?? '…')]
-    case 'fairplay': {
-      const claimLabel = resolvedClaims.find(c => c.atomId === item.subjectId || c.atomId === item.objectId)?.label ?? item.label
-      return [profil, pred('is'), atom(claimLabel, item.image)]
-    }
+      return [profil, pred('has alias'), username, pred('is member of'), atom(guildName ?? '…', images.guildImage)]
+    case 'fairplay':
+      return [profil, pred('is'), claim()]
     case 'game-nested':
-      return [profil, pred('has alias'), atom(pseudo, item.image), pred('is player of'), atom(gameLabel)]
-    case 'context-nested': {
-      const claimLabel = resolvedClaims.find(c => c.atomId === item.objectId)?.label ?? item.label
-      return [profil, pred('is'), atom(claimLabel, item.image), pred('in'), atom(gameLabel)]
-    }
+      return [profil, pred('has alias'), username, pred('is player of'), game]
+    case 'context-nested':
+      return [profil, pred('is'), claim(), pred('in'), game]
     default:
       return [atom(item.label, item.image)]
   }
 }
 
-// ─── Identity progress bar ──────────────────────────────────────────────────
-const IDENTITY_STEPS: IdentityCreationStep[] = [
-  'idle',
-  'signing-consent',
-  'creating-consent-atom',
-  'creating-pseudo-atom',
-  'fetching-account-atom',
-  'creating-account-atom',
-  'creating-alias-triple',
-  'creating-accepted-triple',
-  'creating-guild-membership',
-  'success',
-];
+const TripleRow = ({ chunks }: { chunks: Chunk[] }) => (
+  <div className={styles.tripleRow}>
+    {chunks.map((chunk, i) =>
+      chunk.kind === 'atom' ? (
+        <span key={i} className={styles.atomChip}>
+          {chunk.icon && (
+            // Agent Studio logo for atoms without a picture, or whose picture fails to load.
+            <SafeImage
+              src={chunk.image || AgentMark}
+              fallbackSrc={AgentMark}
+              alt={chunk.label}
+              className={chunk.image ? styles.atomChipImage : styles.atomChipLogo}
+            />
+          )}
+          <span>{chunk.label}</span>
+        </span>
+      ) : (
+        <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
+      )
+    )}
+  </div>
+);
 
 const statusLabel: Partial<Record<IdentityCreationStep, string>> = {
-  'signing-consent':           'Signing terms and conditions (no fees)...',
-  'creating-consent-atom':     'Recording legal proof...',
-  'creating-pseudo-atom':      'Creating username atom...',
-  'fetching-account-atom':     'Checking account...',
-  'creating-account-atom':     'Creating account atom...',
-  'creating-alias-triple':     'Creating alias link...',
-  'creating-accepted-triple':  'Linking consent...',
-  'creating-guild-membership': 'Creating guild membership...',
-};
-
-const IdentityProgressBar = ({
-  step,
-  hasGuild,
-  consentAlreadyAccepted,
-}: {
-  step: IdentityCreationStep;
-  hasGuild: boolean;
-  consentAlreadyAccepted: boolean;
-}) => {
-  const current = IDENTITY_STEPS.indexOf(step);
-
-  const uiSteps = [
-    ...(!consentAlreadyAccepted ? [
-      {
-        label: 'Consent',
-        doneAfter: IDENTITY_STEPS.indexOf('creating-consent-atom'),
-        activeOn: ['signing-consent', 'creating-consent-atom'],
-      },
-    ] : []),
-    {
-      label: 'Username atom',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-pseudo-atom'),
-      activeOn: ['creating-pseudo-atom'],
-    },
-    {
-      label: 'Account',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-account-atom'),
-      activeOn: ['fetching-account-atom', 'creating-account-atom'],
-    },
-    {
-      label: 'Alias link',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-alias-triple'),
-      activeOn: ['creating-alias-triple'],
-    },
-    ...(!consentAlreadyAccepted ? [
-      {
-        label: 'Consent record',
-        doneAfter: IDENTITY_STEPS.indexOf('creating-accepted-triple'),
-        activeOn: ['creating-accepted-triple'],
-      },
-    ] : []),
-    ...(hasGuild ? [{
-      label: 'Guild membership',
-      doneAfter: IDENTITY_STEPS.indexOf('creating-guild-membership'),
-      activeOn: ['creating-guild-membership'],
-    }] : []),
-  ];
-
-  return (
-    <div className={styles.progressBar}>
-      <div className={styles.progressSteps}>
-        {uiSteps.map((s, i) => {
-          const isActive = (s.activeOn as string[]).includes(step);
-          const isDone   = current > s.doneAfter;
-          return (
-            <div key={i} className={styles.progressStep}>
-              <div className={[
-                styles.stepCircle,
-                isDone   ? styles.stepCircleDone   : '',
-                isActive ? styles.stepCircleActive : '',
-              ].join(' ')}>
-                {isDone ? '✓' : i + 1}
-              </div>
-              <p className={styles.stepLabel}>{s.label}</p>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+  'signing-consent': 'Signing terms and conditions (no fees)...',
+  'preparing':       'Preparing your profile (no transaction yet)...',
 };
 
 const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
@@ -194,8 +140,8 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   identityError,
   onRetryIdentity,
   onResetIdentity,
-  hasGuild,
   guildName,
+  images = {},
   pseudo,
   aliases,
   aliasesLoading,
@@ -204,9 +150,8 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   toDepositItems,
   onInitialize,
   isInitializing,
-  currentInitIndex,
+  txStatus,
   initError,
-  consentAlreadyAccepted,
 }) => {
 
   if (!walletAddress) {
@@ -219,8 +164,6 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
   if (registrationPhase === 'creating-identity') {
     return (
       <div>
-        <IdentityProgressBar step={identityStep} hasGuild={hasGuild} consentAlreadyAccepted={!!consentAlreadyAccepted} />
-
         {identityStep !== 'error' ? (
           <p className={styles.statusText}>
             {statusLabel[identityStep] ?? '...'}
@@ -271,7 +214,11 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
     const pendingCount        = toCreateItems.filter(i => i.status === 'to-create').length;
     const pendingDepositCount = toDepositItems.filter(i => i.status === 'to-deposit').length;
     const totalPending        = pendingCount + pendingDepositCount;
-    const isDepositing        = toDepositItems.some(i => i.status === 'depositing');
+    // One transaction for all atoms, one for all links, one for the deposits.
+    const txCount =
+      Number(toCreateItems.some(i => i.type === 'atom' && i.status === 'to-create')) +
+      Number(toCreateItems.some(i => i.type !== 'atom' && i.status === 'to-create')) +
+      Number(pendingDepositCount > 0);
 
     return (
       <div>
@@ -284,23 +231,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
             <div className={styles.initItemList}>
               {existingItems.map(item => (
                 <div key={item.id} className={styles.initItem}>
-                  <div className={styles.tripleRow}>
-                    {getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims).map((chunk, i) =>
-                      chunk.kind === 'atom' ? (
-                        <span key={i} className={styles.atomChip}>
-                          {chunk.image
-                            ? <img src={chunk.image} alt={chunk.label} className={styles.atomChipImage} />
-                            : chunk.circle
-                            ? <span className={styles.atomChipCircle} />
-                            : <span className={styles.atomChipSquare} />
-                          }
-                          <span>{chunk.label}</span>
-                        </span>
-                      ) : (
-                        <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
-                      )
-                    )}
-                  </div>
+                  <TripleRow chunks={getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims, images)} />
                 </div>
               ))}
             </div>
@@ -331,23 +262,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
                     ].join(' ')}>
                       {isDone ? '✓' : isActive ? '⟳' : '◎'}
                     </span>
-                    <div className={styles.tripleRow}>
-                      {getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims).map((chunk, i) =>
-                        chunk.kind === 'atom' ? (
-                          <span key={i} className={styles.atomChip}>
-                            {chunk.image
-                              ? <img src={chunk.image} alt={chunk.label} className={styles.atomChipImage} />
-                              : chunk.circle
-                              ? <span className={styles.atomChipCircle} />
-                              : <span className={styles.atomChipSquare} />
-                            }
-                            <span>{chunk.label}</span>
-                          </span>
-                        ) : (
-                          <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
-                        )
-                      )}
-                    </div>
+                    <TripleRow chunks={getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims, images)} />
                   </div>
                 );
               })}
@@ -360,8 +275,8 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
           <div className={styles.initZone}>
             <p className={styles.initZoneLabel}>To create</p>
             <div className={styles.initItemList}>
-              {toCreateItems.map((item: InitItem, idx: number) => {
-                const isActive = isInitializing && idx === currentInitIndex;
+              {toCreateItems.map((item: InitItem) => {
+                const isActive = item.status === 'creating';
                 const isDone   = item.status === 'created';
                 const isErr    = item.status === 'error';
                 return (
@@ -382,21 +297,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
                     ].join(' ')}>
                       {isDone ? '✓' : isActive ? '⟳' : '○'}
                     </span>
-                    <div className={styles.tripleRow}>
-                      {getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims).map((chunk, i) =>
-                        chunk.kind === 'atom' ? (
-                          <span key={i} className={styles.atomChip}>
-                            {chunk.circle
-                              ? <span className={styles.atomChipCircle} />
-                              : <span className={styles.atomChipSquare} />
-                            }
-                            <span>{chunk.label}</span>
-                          </span>
-                        ) : (
-                          <span key={i} className={styles.predicateLabel}>{chunk.label}</span>
-                        )
-                      )}
-                    </div>
+                    <TripleRow chunks={getItemChunks(item, pseudo, guildName, gameLabel, resolvedClaims, images)} />
                   </div>
                 );
               })}
@@ -406,6 +307,12 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
 
         {/* Error */}
         {initError && <p className={styles.claimError}>Error: {initError}</p>}
+
+        {!isInitializing && txCount > 0 && (
+          <p className={styles.statusText}>
+            {txCount === 1 ? '1 transaction to confirm' : `${txCount} transactions to confirm`}
+          </p>
+        )}
 
         {/* Action */}
         {!isInitializing && (
@@ -427,14 +334,7 @@ const PlayerCreationProgress: React.FC<PlayerCreationProgressProps> = ({
             </button>
           </div>
         )}
-        {isInitializing && (
-          <p className={styles.statusText}>
-            {isDepositing
-              ? 'Depositing...'
-              : `Creating ${currentInitIndex + 1} / ${toCreateItems.length}...`
-            }
-          </p>
-        )}
+        {isInitializing && <p className={styles.statusText}>{txStatus || 'Checking...'}</p>}
       </div>
     );
   }

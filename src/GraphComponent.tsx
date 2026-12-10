@@ -25,6 +25,7 @@ import { PREDICATES } from "./utils/constants";
 import initGraphql from "./config/graphql";
 import { apiCache } from "./utils/apiCache";
 import { postSession } from "./api/sessionApi";
+import { useArchetypeCompletion } from "./missions/global/archetype/hooks/useArchetypeCompletion";
 import IntuitionLogo from "./assets/img/Intuition-logo.svg";
 import styles from "./GraphComponent.module.css";
 
@@ -65,17 +66,18 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   // Records "logged in today" for the daily-login mission. Lives here (not
   // in the PlayerMap wrapper) because hosts commonly render GraphComponent
   // directly, bypassing that wrapper entirely.
-  const hasFiredSession = useRef(false);
+  const sessionRecordedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!getAccessToken || hasFiredSession.current) return;
+    // Wait for the wallet: the session must be recorded for the address whose missions are shown.
+    if (!getAccessToken || !walletAddress || sessionRecordedFor.current === walletAddress) return;
     // Lock only once a token actually resolved — getAccessToken() can
     // transiently return null while host auth is still initializing on
     // mount; locking unconditionally here would permanently skip the
     // daily-login session record for that load.
-    postSession(getAccessToken).then((result) => {
-      if (result.ok) hasFiredSession.current = true;
+    postSession(getAccessToken, walletAddress).then((result) => {
+      if (result.ok) sessionRecordedFor.current = walletAddress;
     });
-  }, [getAccessToken]);
+  }, [getAccessToken, walletAddress]);
 
   const { isLoading: gameLoading, activeGame, setActiveGameId } = useGameContext();
 
@@ -117,16 +119,7 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   // just another branch below rendering its modal.
   const [openQuestMissionId, setOpenQuestMissionId] = useState<string | null>(null);
 
-  // Auto-open archetype once for a genuinely first-ever visit (isNewPlayer
-  // from POST /session), same one-shot ref-guard pattern as PlayerMapView's
-  // hasFiredSession. Preferences has no equivalent auto-open — click-to-launch
-  // only.
   const hasAutoOpenedArchetype = useRef(false);
-  useEffect(() => {
-    if (!isNewPlayer || hasAutoOpenedArchetype.current) return;
-    hasAutoOpenedArchetype.current = true;
-    setOpenQuestMissionId('archetype');
-  }, [isNewPlayer]);
 
   // ── Nœud sélectionné ─────────────────────────────────────────────────────────
   const [selectedNode, setSelectedNode] = useState<any>(null);
@@ -182,9 +175,32 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
   // Accès complet au map : triple "is player of" + alias existant, ou juste après inscription
   const canAccessMap = justRegistered || (hasConfirmedPlayer && !!myAtomDetails);
 
-
-  // Reset justRegistered and show speakup page when switching games.
+  // Auto-open the archetype questionnaire once per wallet, for a first visit: the session says "new player", or the
+  // profile was just created here. Only once the player can see the map (not over "Create your player"), and only
+  // while the questionnaire is untouched. The flag is stored so a reload or a second game never asks again.
+  const { completion: archetypeCompletion } = useArchetypeCompletion(walletAddress);
   useEffect(() => {
+    if (!walletAddress || !canAccessMap || !(isNewPlayer || justRegistered)) return;
+    if (!archetypeCompletion || archetypeCompletion.completed || archetypeCompletion.votedCount > 0) return;
+    const flag = `playermap:archetype:autoOpened:${walletAddress.toLowerCase()}`;
+    try {
+      if (localStorage.getItem(flag)) return;
+      localStorage.setItem(flag, '1');
+    } catch {
+      if (hasAutoOpenedArchetype.current) return; // storage blocked: at least once per page load
+    }
+    hasAutoOpenedArchetype.current = true;
+    setOpenQuestMissionId('archetype');
+  }, [walletAddress, canAccessMap, isNewPlayer, justRegistered, archetypeCompletion]);
+
+
+  // Reset justRegistered and show speakup page when switching games. Not when the first game merely resolves on mount:
+  // that would override the restored panel (e.g. a host sending the player back to their profile).
+  const previousGameId = useRef<string>();
+  useEffect(() => {
+    const previous = previousGameId.current;
+    previousGameId.current = activeGame?.atomId;
+    if (!previous || previous === activeGame?.atomId) return;
     setJustRegistered(false);
     setRightPanelMode("speakup");
   }, [activeGame?.atomId]);
@@ -271,14 +287,31 @@ const GraphComponentInner: React.FC<GraphComponentProps> = ({
 
   // ── Invalidation cache après création du joueur ───────────────────────────────
   const queryClient = useQueryClientContext();
-  const handleRegistrationComplete = useCallback(() => {
+  const refreshPlayerData = useCallback(() => {
     apiCache.clear();
     queryClient.invalidateQueries({ queryKey: ['triplesByCreator'] });
     queryClient.invalidateQueries({ queryKey: ['positions'] });
     queryClient.invalidateQueries({ queryKey: ['aliasesByPosition'] });
     queryClient.invalidateQueries({ queryKey: ['triplesForAgent'] });
-    setJustRegistered(true);
   }, [queryClient]);
+
+  const handleRegistrationComplete = useCallback(() => {
+    refreshPlayerData();
+    setJustRegistered(true);
+  }, [refreshPlayerData]);
+
+  // The indexer lags a few seconds behind the chain: right after creation the first read finds nothing, and that
+  // empty answer would stay cached (the profile would only appear after a reload). Ask again until it shows up.
+  const profileIndexed = hasConfirmedPlayer && !!myAtomDetails;
+  useEffect(() => {
+    if (!justRegistered || profileIndexed) return;
+    let tries = 0;
+    const id = setInterval(() => {
+      if (++tries > 30) return clearInterval(id); // ~90 s, then the next reload will do
+      refreshPlayerData();
+    }, 3000);
+    return () => clearInterval(id);
+  }, [justRegistered, profileIndexed, refreshPlayerData]);
 
   // ── Erreur ────────────────────────────────────────────────────────────────────
   if (hasError) {

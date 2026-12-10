@@ -90,7 +90,9 @@ describe('CosmeticsLibraryModal', () => {
     expect(container.querySelector('a')).toBeNull();
   });
 
-  it('labels rewards and gifts, and marks items unlocked since the last visit as New', async () => {
+  it('labels rewards and gifts, and marks recent unlocks as New until clicked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-23T00:00:00.000Z'));
     window.localStorage.setItem('playermap:cosmetics:lastSeen:0xada2c11d2871ecc2c0e8ac3edbd8919fcd133a5c', '2026-11-10T00:00:00.000Z');
     const item = (id: string, name: string, source: string, unlocked_at?: string) => ({
       id, name, slot: 'avatar_decoration', src: `http://a/${id}.gif`, src_static: `http://a/${id}.png`, equipped: false, source, unlocked_at,
@@ -115,5 +117,14 @@ describe('CosmeticsLibraryModal', () => {
     expect(text('Free Frame')).not.toMatch(/New|reward|Gift/);
     expect(text('Bought Frame')).toContain('New');
     expect(text('Bought Frame')).not.toMatch(/reward|Gift/);
+
+    // Clicking an item clears its marker (and only its own), for good
+    await act(async () => {
+      [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Bought Frame'))?.click();
+    });
+    expect(text('Bought Frame')).not.toContain('New');
+    expect(text('Won Frame')).toContain('New');
+    expect(window.localStorage.getItem('playermap:cosmetics:seenIds:0xada2c11d2871ecc2c0e8ac3edbd8919fcd133a5c')).toBe('["bought"]');
+    vi.useRealTimers();
   });
 });

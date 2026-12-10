@@ -22,6 +22,19 @@ interface ArchetypeMissionProps {
 
 type FlowPhase = 'intro' | 'steps' | 'submitting' | 'reveal';
 
+
+/** Popup card shared by the screens that are not the form itself (loading, results): same frame, close button and inner scroll. */
+const PopupCard: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => (
+  <div className={styles.overlay}>
+    <div className={styles.card}>
+      <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
+        <FaTimes style={{ width: 14, height: 14, flexShrink: 0 }} />
+      </button>
+      <div className={styles.scrollBody}>{children}</div>
+    </div>
+  </div>
+);
+
 const ArchetypeMission: React.FC<ArchetypeMissionProps> = ({
   isOpen,
   walletConnected,
@@ -148,10 +161,9 @@ const ArchetypeMission: React.FC<ArchetypeMissionProps> = ({
 
   if (completionLoading) {
     return (
-      <div className={styles.overlay}>
-       
+      <PopupCard onClose={onClose}>
         <p className={styles.loadingText}>Loading...</p>
-      </div>
+      </PopupCard>
     );
   }
 
@@ -192,23 +204,24 @@ const ArchetypeMission: React.FC<ArchetypeMissionProps> = ({
 
   if (completion?.completed) {
     return (
-      <div className={styles.overlay}>
-        <ArchetypeBadge address={walletAddress} onClose={onClose} getAccessToken={getAccessToken} />
-      </div>
+      <PopupCard onClose={onClose}>
+        <ArchetypeBadge address={walletAddress} getAccessToken={getAccessToken} />
+      </PopupCard>
     );
   }
 
   if (phase === 'submitting' || phase === 'reveal') {
     return (
-      <div className={styles.overlay}>
+      <PopupCard onClose={onClose}>
         <ArchetypeReveal
           isSubmitting={phase === 'submitting' && isSubmitting}
           archetype={phase === 'reveal' ? archetype : null}
           submitError={submitError ?? revealError}
           onRetry={handleRetry}
-          onClose={onClose}
+          address={walletAddress}
+          getAccessToken={getAccessToken}
         />
-      </div>
+      </PopupCard>
     );
   }
 
